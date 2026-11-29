@@ -170,6 +170,7 @@ label.btn.file:focus-within{outline:2px solid var(--focus);outline-offset:1px}
     </div>
     <div class="rg" data-name="Surface" role="group" aria-labelledby="rgSurface"><div class="rgh" id="rgSurface">Surface</div>
       <button class="btn" id="surfaceDisplayBtn" data-need="a TIN surface (LandXML)" disabled title="Choose how a TIN surface is drawn — wireframe on/off, contour lines, slope arrows">🗻 Surface Display</button>
+      <button class="btn" id="cmpSurfBtn" data-need="two TIN surfaces (LandXML)" disabled title="🆚 Compare Surfaces — pick a base (A) and a compare (B) TIN; samples both on a common grid and reports how well they fit (mean / std dev / RMSE / MAE / NMAD, extremes, % within tolerance, cut / fill volumes, best vertical shift and tilt, B's vertices vs A) with a ΔZ color map (B − A) on the drawing in 2D and 3D">🆚 Compare Surfaces</button>
     </div>
     <div class="rg" data-name="Water" role="group" aria-labelledby="rgWater"><div class="rgh" id="rgWater">Water</div>
       <button class="btn" id="waterBtn" data-need="a TIN surface (LandXML)" disabled title="Animate droplets following each triangle's own steepest-descent direction across the visible TIN surface(s) — a stylized visual approximation, not a hydrology/runoff model. Renders on the real 3D terrain in ⟲ 3D orbit too, not just 2D plan">🌊 Water Flow</button>
@@ -309,6 +310,35 @@ label.btn.file:focus-within{outline:2px solid var(--focus);outline-offset:1px}
       <label style="display:block;margin-bottom:4px;font-size:11px;color:var(--mut)">🌊 Water Flow droplet count: <span id="sdWaterCountVal">50</span></label>
       <input type="range" id="sdWaterCount" min="5" max="5000" step="5" value="50" style="width:100%">
       <p class="note" style="margin-top:6px">Very high droplet counts on a large/dense TIN can slow the frame rate — each droplet still falls back to a full-surface search on the rare frame it crosses into a new triangle.</p>
+    </div>
+    <div class="panel" id="cmpPanel" style="width:400px;left:auto;right:12px;z-index:2">
+      <h4><span>🆚 Compare Surfaces</span><button id="cmpCloseBtn" title="Close">✕</button></h4>
+      <details class="help"><summary>ℹ How this works</summary><p class="note">Pick a <b>base</b> surface (A, the reference — e.g. design or a prior survey) and a <b>compare</b> surface (B, e.g. as-built or a new survey). Both TINs are sampled on the same grid over the area where they overlap and <b>ΔZ = B − A</b> is taken at every cell (+ = B above A / fill, − = B below A / cut). The diagnostics report the bias (mean), spread (std dev, RMSE, MAE, robust NMAD), extremes, share of the overlap within your tolerance, cut / fill volumes, how much the fit improves if B is shifted (vertical offset) or tilted (best-fit plane of ΔZ), and a direct check of B's own TIN vertices against A. The color map draws ΔZ on the drawing in 2D plan and draped in ⟲ 3D; hover the map in 2D for the ΔZ under the cursor.</p></details>
+      <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:end;margin-bottom:8px">
+        <div><label style="display:block;font-size:11px;color:var(--mut);margin:0 0 2px">Base (A)</label><select id="cmpA" style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--rule);border-radius:5px;padding:4px"></select></div>
+        <button class="btn" id="cmpSwapBtn" title="Swap A and B" style="padding:4px 8px">⇄</button>
+        <div><label style="display:block;font-size:11px;color:var(--mut);margin:0 0 2px">Compare (B)</label><select id="cmpB" style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--rule);border-radius:5px;padding:4px"></select></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px">
+        <div><label style="display:block;font-size:11px;color:var(--mut);margin:0 0 2px">Grid cell</label><input type="text" id="cmpCell" placeholder="auto" title="Sample spacing in drawing units — blank = auto (about 40,000 cells over the overlap)" style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--rule);border-radius:5px;padding:4px"></div>
+        <div><label style="display:block;font-size:11px;color:var(--mut);margin:0 0 2px">Tolerance ±</label><input type="text" id="cmpTol" value="0.10" title="A cell whose |ΔZ| is at most this counts as a match" style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--rule);border-radius:5px;padding:4px"></div>
+        <div><label style="display:block;font-size:11px;color:var(--mut);margin:0 0 2px">Color range ±</label><input type="text" id="cmpRange" placeholder="auto" title="ΔZ that maps to the end colors — blank = auto (95th percentile of |ΔZ|)" style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--rule);border-radius:5px;padding:4px"></div>
+      </div>
+      <div style="display:flex;gap:6px;margin-bottom:8px">
+        <button class="btn gold" id="cmpRunBtn" style="flex:2">▶ Run comparison</button>
+        <button class="btn" id="cmpCsvBtn" style="flex:1" disabled title="Download the diagnostics and every grid cell (E, N, Z A, Z B, ΔZ) as CSV">⬇ CSV</button>
+        <button class="btn" id="cmpClearBtn" style="flex:1" disabled>Clear</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:4px 12px;margin-bottom:6px;font-size:11px">
+        <label style="display:flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" id="cmpShow" checked> 🎨 Color map</label>
+        <label style="display:flex;align-items:center;gap:4px;cursor:pointer" title="Cells within ± tolerance draw neutral grey, so only the real misfits stand out"><input type="checkbox" id="cmpGrey"> Grey within tol.</label>
+        <label style="display:flex;align-items:center;gap:4px;cursor:pointer" title="Mark the largest fill (▲) and cut (▼) on the drawing"><input type="checkbox" id="cmpMarks" checked> ▲▼ extremes</label>
+        <label style="display:flex;align-items:center;gap:4px">opacity <input type="range" id="cmpOpacity" min="0.15" max="1" step="0.05" value="0.8" style="width:70px"></label>
+      </div>
+      <div id="cmpBar" style="margin-bottom:8px"></div>
+      <div id="cmpVerdict" style="margin-bottom:6px;font-size:12px"></div>
+      <canvas id="cmpHist" height="80" style="width:100%;height:80px;display:none;margin-bottom:6px;background:var(--panel2);border-radius:5px"></canvas>
+      <div style="overflow:auto;max-height:min(38vh,320px)"><table id="cmpTable" style="width:100%;border-collapse:collapse;font-size:11px"></table></div>
     </div>
     <div class="panel" id="geomLabelPanel">
       <h4><span>Label Geometry Points</span><button id="geomLabelCloseBtn" title="Close">✕</button></h4>
@@ -1048,6 +1078,242 @@ function syncShadeUI(){
   $('shadowChk3d').checked=$('sdShadows').checked=SHADE.shadows;
   $('veSlider').value=orbit.ve;$('veVal').textContent=(+orbit.ve).toFixed(1)+'×';
 }
+/* ---------- 🆚 compare two surfaces (ΔZ = B − A) ----------
+   Both TINs are rasterized onto one grid of cell centers over their plan overlap (each
+   triangle only visits the cells inside its own box, so this is fast even for big TINs);
+   ΔZ = B − A per cell gives the fit statistics, the histogram and the color map. B's own
+   vertices are also checked against A directly (no grid smoothing) through a bucket index. */
+const CMP={a:'',b:'',tol:0.1,range:null,show:true,grey:false,marks:true,opacity:0.8,res:null};
+const CMP_RAMP=[[33,102,172],[103,169,207],[209,229,240],[247,247,247],[253,219,199],[239,138,98],[178,24,43]];      // blue (cut) → white → red (fill)
+const CMP_RAMP_CVD=[[0,60,130],[0,114,178],[150,200,230],[247,247,247],[248,214,140],[230,159,0],[150,75,0]];       // deutan-safe: blue → white → orange
+function cmpRamp(){return deutan?CMP_RAMP_CVD:CMP_RAMP;}
+function cmpRangeVal(){const r=CMP.res;return +(CMP.range>0?CMP.range:(r?r.autoRange:1)).toPrecision(6);}
+function cmpColor(dz){if(CMP.grey&&Math.abs(dz)<=CMP.tol)return[185,185,185];return rampColor(cmpRamp(),0.5+dz/(2*cmpRangeVal()));}
+function cmpSurf(name){return SURFACES.find(s=>s.name===name)||null;}
+function surfBounds(s){let a=Infinity,b=-Infinity,c=Infinity,d=-Infinity;
+  s.tris.forEach(t=>t.forEach(p=>{if(p.E<a)a=p.E;if(p.E>b)b=p.E;if(p.N<c)c=p.N;if(p.N>d)d=p.N;}));return{minE:a,maxE:b,minN:c,maxN:d};}
+function surfPlanArea(s){let A=0;s.tris.forEach(([a,b,c])=>{A+=Math.abs((b.E-a.E)*(c.N-a.N)-(c.E-a.E)*(b.N-a.N))/2;});return A;}
+function cmpRaster(s,g){
+  const{minE,minN,cell,nx,ny}=g,Z=new Float32Array(nx*ny).fill(NaN);
+  for(const[a,b,c]of s.tris){
+    const i0=Math.max(0,Math.ceil((Math.min(a.E,b.E,c.E)-minE)/cell-0.5)),i1=Math.min(nx-1,Math.floor((Math.max(a.E,b.E,c.E)-minE)/cell-0.5));
+    const j0=Math.max(0,Math.ceil((Math.min(a.N,b.N,c.N)-minN)/cell-0.5)),j1=Math.min(ny-1,Math.floor((Math.max(a.N,b.N,c.N)-minN)/cell-0.5));
+    for(let j=j0;j<=j1;j++){const N=minN+(j+0.5)*cell;
+      for(let i=i0;i<=i1;i++){const k=j*nx+i;if(Z[k]===Z[k])continue;const z=pointInTri(minE+(i+0.5)*cell,N,a,b,c);if(z!=null)Z[k]=z;}}
+  }
+  return Z;
+}
+// bucket index of a TIN's triangles for fast point → Z lookups
+function triIndex(s){
+  if(s._tidx&&s._tidx.n===s.tris.length)return s._tidx;
+  const bb=surfBounds(s),G=Math.max(1,Math.min(512,Math.round(Math.sqrt(s.tris.length/2)))),cE=(bb.maxE-bb.minE)/G||1,cN=(bb.maxN-bb.minN)/G||1;
+  const B=Array.from({length:G*G},()=>[]);
+  s.tris.forEach((t,ti)=>{
+    const i0=Math.max(0,Math.floor((Math.min(t[0].E,t[1].E,t[2].E)-bb.minE)/cE)),i1=Math.min(G-1,Math.floor((Math.max(t[0].E,t[1].E,t[2].E)-bb.minE)/cE));
+    const j0=Math.max(0,Math.floor((Math.min(t[0].N,t[1].N,t[2].N)-bb.minN)/cN)),j1=Math.min(G-1,Math.floor((Math.max(t[0].N,t[1].N,t[2].N)-bb.minN)/cN));
+    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)B[j*G+i].push(ti);});
+  return s._tidx={n:s.tris.length,G,cE,cN,minE:bb.minE,minN:bb.minN,maxE:bb.maxE,maxN:bb.maxN,B};
+}
+function tinZAt(s,E,N){
+  const x=triIndex(s);if(E<x.minE||E>x.maxE||N<x.minN||N>x.maxN)return null;
+  const i=Math.min(x.G-1,Math.floor((E-x.minE)/x.cE)),j=Math.min(x.G-1,Math.floor((N-x.minN)/x.cN));
+  for(const ti of x.B[j*x.G+i]){const t=s.tris[ti],z=pointInTri(E,N,t[0],t[1],t[2]);if(z!=null)return z;}
+  return null;
+}
+function cmpNice(v){if(!(v>0))return 1;const p=Math.pow(10,Math.floor(Math.log10(v)));return +(Math.ceil(v/p*2)/2*p).toPrecision(6);}   // round up to 1, 1.5, 2, 2.5 … × 10ⁿ
+function cmpRun(){
+  const A=cmpSurf(CMP.a),B=cmpSurf(CMP.b);
+  if(!A||!B||A===B){CMP.res=null;cmpRender();$('cmpVerdict').innerHTML='<span class="note">pick two <b>different</b> surfaces for A and B</span>';return;}
+  const ba=surfBounds(A),bb=surfBounds(B);
+  const minE=Math.max(ba.minE,bb.minE),maxE=Math.min(ba.maxE,bb.maxE),minN=Math.max(ba.minN,bb.minN),maxN=Math.min(ba.maxN,bb.maxN);
+  if(!(maxE>minE&&maxN>minN)){CMP.res=null;cmpRender();$('cmpVerdict').innerHTML='🚫 these two surfaces do not overlap in plan — nothing to compare';draw();return;}
+  const w=maxE-minE,h=maxN-minN;let cell=parseFloat($('cmpCell').value);
+  if(!(cell>0))cell=niceStep(Math.sqrt(w*h/40000));
+  while((w/cell)*(h/cell)>600000)cell*=2;                  // keep a typed-in tiny cell from freezing the page
+  const nx=Math.max(1,Math.ceil(w/cell)),ny=Math.max(1,Math.ceil(h/cell)),g={minE,minN,cell,nx,ny};
+  const t0=performance.now(),ZA=cmpRaster(A,g),ZB=cmpRaster(B,g),D=new Float32Array(nx*ny).fill(NaN);
+  const tol=CMP.tol,ca=cell*cell;
+  let n=0,sum=0,sq=0,ab=0,within=0,over=0,under=0,fill=0,cut=0,mn=Infinity,mx=-Infinity,kmn=-1,kmx=-1,nA=0,nB=0;
+  let sE=0,sN=0,sa=0,sb=0,saa=0,sbb=0,sab=0;
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const k=j*nx+i,za=ZA[k],zb=ZB[k];
+    if(za===za)nA++;if(zb===zb)nB++;if(za!==za||zb!==zb)continue;
+    const d=zb-za;D[k]=d;n++;sum+=d;sq+=d*d;ab+=Math.abs(d);
+    if(Math.abs(d)<=tol)within++;else if(d>0)over++;else under++;
+    if(d>0)fill+=d*ca;else cut-=d*ca;
+    if(d<mn){mn=d;kmn=k;}if(d>mx){mx=d;kmx=k;}
+    sE+=i;sN+=j;sa+=za;sb+=zb;saa+=za*za;sbb+=zb*zb;sab+=za*zb;}
+  if(!n){CMP.res=null;cmpRender();$('cmpVerdict').innerHTML='🚫 the surfaces\' boxes overlap but no grid cell lies on both TINs — try a smaller grid cell';draw();return;}
+  const mean=sum/n,rmse=Math.sqrt(sq/n),std=Math.sqrt(Math.max(0,sq/n-mean*mean)),mae=ab/n;
+  const vals=new Float64Array(n),absv=new Float64Array(n);let q=0;
+  for(let k=0;k<D.length;k++)if(D[k]===D[k]){vals[q]=D[k];absv[q]=Math.abs(D[k]);q++;}
+  vals.sort();absv.sort();
+  const pct=(arr,p)=>arr[Math.min(arr.length-1,Math.max(0,Math.round(p*(arr.length-1))))];
+  const median=pct(vals,0.5),dev=vals.map(v=>Math.abs(v-median)).sort(),nmad=1.4826*pct(dev,0.5);
+  // best-fit plane of ΔZ: d = c0 + c1·x + c2·y (x,y = centered E,N) — a tilt between the surfaces
+  const mi=sE/n,mj=sN/n;let Sxx=0,Syy=0,Sxy=0,Sxd=0,Syd=0;
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const d=D[j*nx+i];if(d!==d)continue;const x=(i-mi)*cell,y=(j-mj)*cell,dd=d-mean;
+    Sxx+=x*x;Syy+=y*y;Sxy+=x*y;Sxd+=x*dd;Syd+=y*dd;}
+  const det=Sxx*Syy-Sxy*Sxy;let c1=0,c2=0;if(Math.abs(det)>1e-12){c1=(Sxd*Syy-Syd*Sxy)/det;c2=(Syd*Sxx-Sxd*Sxy)/det;}
+  let pr=0;for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const d=D[j*nx+i];if(d!==d)continue;const e=d-(mean+c1*(i-mi)*cell+c2*(j-mj)*cell);pr+=e*e;}
+  const planeRmse=Math.sqrt(pr/n);
+  const va=saa/n-(sa/n)**2,vb=sbb/n-(sb/n)**2,cov=sab/n-(sa/n)*(sb/n),corr=va>0&&vb>0?cov/Math.sqrt(va*vb):NaN;
+  // B's own TIN vertices vs A, read straight off A's triangles
+  const seen=new Set();let vn=0,vs=0,vq=0,vmax=0,vw=0,vmaxP=null;
+  for(const t of B.tris)for(const p of t){const key=p.E+','+p.N;if(seen.has(key))continue;seen.add(key);if(seen.size>300000)break;
+    const za=tinZAt(A,p.E,p.N);if(za==null)continue;const d=p.Z-za;vn++;vs+=d;vq+=d*d;if(Math.abs(d)<=tol)vw++;if(Math.abs(d)>Math.abs(vmax)){vmax=d;vmaxP=p;}}
+  const at=k=>({E:minE+((k%nx)+0.5)*cell,N:minN+(Math.floor(k/nx)+0.5)*cell,za:ZA[k],zb:ZB[k],d:D[k]});
+  const areaA=surfPlanArea(A),areaB=surfPlanArea(B),areaO=n*ca;
+  CMP.res={A:A.name,B:B.name,g,ZA,ZB,D,n,mean,median,std,rmse,mae,nmad,min:mn,max:mx,pMin:at(kmn),pMax:at(kmx),p95:pct(absv,0.95),p99:pct(absv,0.99),
+    within:within/n,over:over/n,under:under/n,fill,cut,areaA,areaB,areaO,corr,c1,c2,planeRmse,tol,
+    vert:vn?{n:vn,mean:vs/vn,rmse:Math.sqrt(vq/vn),max:vmax,maxP:vmaxP,within:vw/vn}:null,
+    autoRange:Math.max(cmpNice(pct(absv,0.95)),tol>0?tol*2:0)||1,ms:performance.now()-t0,img:null,mesh:null};
+  cmpRender();draw();
+  hud(`🆚 ${B.name} − ${A.name}: mean ${cmpS(mean)}, RMSE ${rmse.toFixed(3)}, ${(within/n*100).toFixed(1)}% within ±${tol} over ${n.toLocaleString()} cells`);
+}
+function cmpS(v){return(v>=0?'+':'')+v.toFixed(3);}
+function cmpVerdict(r){
+  const tol=r.tol,notes=[];let g;
+  if(r.rmse<=tol&&r.within>=0.95)g=['✅','Excellent fit','RMSE is inside the tolerance and ≥95% of the overlap matches'];
+  else if(r.within>=0.8)g=['🟢','Good fit','most of the overlap is within tolerance'];
+  else if(r.within>=0.5)g=['🟡','Fair fit','a large share of the overlap is outside tolerance'];
+  else g=['🔴','Poor fit','most of the overlap is outside tolerance'];
+  if(Math.abs(r.mean)>tol/2&&r.std<Math.abs(r.mean))notes.push(`↕ <b>Systematic vertical shift</b>: B sits ${r.mean>0?'above':'below'} A by ${Math.abs(r.mean).toFixed(3)} on average. Shifting B by ${cmpS(-r.mean)} would drop RMSE ${r.rmse.toFixed(3)} → ${r.std.toFixed(3)} — check the datum, benchmark or control.`);
+  const tilt=Math.hypot(r.c1,r.c2),span=Math.hypot(r.g.nx,r.g.ny)*r.g.cell;
+  if(tilt*span>tol&&r.planeRmse<0.8*r.std)notes.push(`↗ <b>Tilt</b>: ΔZ rises ${(tilt*100).toFixed(3)}% toward ${bearingText(r.c1,r.c2)} (≈${(tilt*span).toFixed(3)} across the overlap). Removing the best-fit plane leaves RMSE ${r.planeRmse.toFixed(3)} — look for a mis-leveled or rotated survey.`);
+  const big=Math.max(Math.abs(r.min),Math.abs(r.max));
+  if(r.p95<=tol&&big>3*tol)notes.push(`📍 <b>Local outliers</b>: 95% of cells are within ±${r.p95.toFixed(3)}, but the worst cell is ${cmpS(Math.abs(r.min)>Math.abs(r.max)?r.min:r.max)} — see the ▲ / ▼ markers (spikes, bad shots, missing breaklines).`);
+  const cA=r.areaO/r.areaA,cB=r.areaO/r.areaB;
+  if(cA<0.5||cB<0.5)notes.push(`◫ <b>Partial overlap</b>: the stats cover ${(cA*100).toFixed(0)}% of A's area and ${(cB*100).toFixed(0)}% of B's — the rest has nothing to compare against.`);
+  if(r.vert&&r.vert.rmse>r.rmse*1.5&&r.vert.rmse>tol)notes.push(`△ B's own vertices fit A worse (RMSE ${r.vert.rmse.toFixed(3)}) than the grid — the misfit is at B's shots; a finer grid cell will show it better.`);
+  return `<div style="font-size:14px;font-weight:700;margin-bottom:2px">${g[0]} ${g[1]}</div><div class="note" style="margin-bottom:4px">${g[2]} (±${tol} tolerance).</div>`
+    +(notes.length?`<ul style="margin:0 0 4px;padding-left:16px;font-size:11px;line-height:1.45">${notes.map(t=>`<li>${t}</li>`).join('')}</ul>`:'');
+}
+function cmpRows(r){
+  const cy=v=>`${Math.round(v).toLocaleString()} cu ft (${(v/27).toFixed(1)} CY)`,pc=v=>(v*100).toFixed(1)+'%',f=v=>v.toFixed(3);
+  const rows=[['Comparison',`${soEsc(r.B)} − ${soEsc(r.A)}`],
+    ['Grid',`${r.g.nx} × ${r.g.ny} @ ${r.g.cell} · ${r.n.toLocaleString()} cells (${r.ms.toFixed(0)} ms)`],
+    ['Overlap area',`${Math.round(r.areaO).toLocaleString()} sq ft — ${pc(r.areaO/r.areaA)} of A, ${pc(r.areaO/r.areaB)} of B`],
+    ['__','Fit statistics (ΔZ = B − A)'],
+    ['Mean (bias)',cmpS(r.mean)],['Median',cmpS(r.median)],['Std deviation',f(r.std)],['RMSE',f(r.rmse)],['Mean |ΔZ| (MAE)',f(r.mae)],
+    ['NMAD (robust σ)',f(r.nmad)],['95% / 99% of |ΔZ| ≤',`${f(r.p95)} / ${f(r.p99)}`],
+    [r.min<0?'Min ΔZ (max cut) ▼':'Min ΔZ ▼',`${cmpS(r.min)} at N ${r.pMin.N.toFixed(2)} E ${r.pMin.E.toFixed(2)}`],
+    [r.max>0?'Max ΔZ (max fill) ▲':'Max ΔZ ▲',`${cmpS(r.max)} at N ${r.pMax.N.toFixed(2)} E ${r.pMax.E.toFixed(2)}`],
+    ['Within ±'+r.tol,pc(r.within)],['B above A (> +tol)',pc(r.over)],['B below A (< −tol)',pc(r.under)],
+    ['Correlation (R²) of Z',isFinite(r.corr)?(r.corr*r.corr).toFixed(5):'—'],
+    ['__','Best adjustment of B'],
+    ['Vertical shift to fit',`${cmpS(-r.mean)} → RMSE ${f(r.std)}`],
+    ['Tilt of ΔZ',`${(Math.hypot(r.c1,r.c2)*100).toFixed(4)}% toward ${bearingText(r.c1,r.c2)}`],
+    ['RMSE after shift + tilt',f(r.planeRmse)],
+    ['__','Volumes (B relative to A)'],
+    ['Fill (B above A)',cy(r.fill)],['Cut (B below A)',cy(r.cut)],['Net (fill − cut)',`${r.fill-r.cut>=0?'+':'−'}${cy(Math.abs(r.fill-r.cut))}`]];
+  if(r.vert){const v=r.vert;rows.push(['__',"B's TIN vertices vs A (no grid)"],['Vertices compared',v.n.toLocaleString()],['Mean / RMSE',`${cmpS(v.mean)} / ${f(v.rmse)}`],
+    ['Worst vertex',v.maxP?`${cmpS(v.max)} at N ${v.maxP.N.toFixed(2)} E ${v.maxP.E.toFixed(2)}`:'—'],['Within ±'+r.tol,pc(v.within)]);}
+  return rows;
+}
+function cmpRender(){
+  const r=CMP.res;
+  $('cmpCsvBtn').disabled=$('cmpClearBtn').disabled=!r;
+  if(!r){$('cmpTable').innerHTML='';$('cmpHist').style.display='none';$('cmpBar').innerHTML='';$('cmpVerdict').innerHTML='<span class="note">pick A and B, then ▶ Run comparison</span>';return;}
+  $('cmpVerdict').innerHTML=cmpVerdict(r);
+  const R=cmpRangeVal(),stops=cmpRamp().map((c,i,a)=>`rgb(${c.join(',')}) ${(i/(a.length-1)*100).toFixed(0)}%`).join(',');
+  $('cmpBar').innerHTML=`<div style="height:12px;border-radius:3px;background:linear-gradient(90deg,${stops});border:1px solid var(--rule)"></div>`
+    +`<div style="display:flex;justify-content:space-between;font-size:10px;color:var(--mut);margin-top:2px"><span>−${R} cut (B below)</span><span>0</span><span>fill (B above) +${R}</span></div>`;
+  $('cmpTable').innerHTML=cmpRows(r).map(([k,v])=>k==='__'?`<tr><td colspan="2" style="padding:6px 4px 2px;font-weight:700;color:var(--accent)">${v}</td></tr>`
+    :`<tr><td style="padding:2px 4px;border-bottom:1px solid var(--rule);color:var(--mut)">${k}</td><td style="padding:2px 4px;border-bottom:1px solid var(--rule);text-align:right">${v}</td></tr>`).join('');
+  cmpHist();
+}
+function cmpHist(){
+  const r=CMP.res,c=$('cmpHist');if(!r)return;c.style.display='block';
+  const dpr=devicePixelRatio||1,W=c.clientWidth||360,H=80;c.width=W*dpr;c.height=H*dpr;
+  const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+  const R=cmpRangeVal(),NB=41,bins=new Array(NB).fill(0);
+  for(let k=0;k<r.D.length;k++){const d=r.D[k];if(d!==d)continue;bins[Math.max(0,Math.min(NB-1,Math.floor((d+R)/(2*R)*NB)))]++;}
+  const top=Math.max(...bins)||1,bw=(W-8)/NB,X=v=>4+(v+R)/(2*R)*(W-8),css=getComputedStyle(document.documentElement);
+  bins.forEach((b,i)=>{const col=cmpColor(-R+(i+0.5)*(2*R/NB)),hh=b/top*(H-22);g.fillStyle=`rgb(${col.map(v=>v|0).join(',')})`;g.fillRect(4+i*bw+0.5,H-14-hh,bw-1,hh);});
+  g.strokeStyle=css.getPropertyValue('--mut')||'#888';g.lineWidth=1;g.setLineDash([3,3]);
+  [-r.tol,r.tol].forEach(v=>{if(Math.abs(v)<R){g.beginPath();g.moveTo(X(v),4);g.lineTo(X(v),H-14);g.stroke();}});
+  g.setLineDash([]);g.beginPath();g.moveTo(X(0),4);g.lineTo(X(0),H-14);g.stroke();
+  if(Math.abs(r.mean)<R){g.strokeStyle=css.getPropertyValue('--gold')||'#ffd24a';g.lineWidth=2;g.beginPath();g.moveTo(X(r.mean),4);g.lineTo(X(r.mean),H-14);g.stroke();}
+  g.fillStyle=css.getPropertyValue('--mut')||'#888';g.font='10px ui-monospace,monospace';g.textBaseline='bottom';
+  g.textAlign='left';g.fillText('−'+R,4,H);g.textAlign='center';g.fillText('0',X(0),H);g.textAlign='right';g.fillText('+'+R,W-4,H);
+  g.textAlign='left';g.textBaseline='top';g.fillText('ΔZ histogram  ┆ ±tol  ┃ mean',6,3);
+}
+function cmpCSV(){
+  const r=CMP.res,q=v=>/[",\n]/.test(v)?`"${v.replace(/"/g,'""')}"`:v,strip=v=>String(v).replace(/<[^>]+>/g,'');
+  const out=['Diagnostic,Value',...cmpRows(r).map(([k,v])=>k==='__'?q(strip(v))+',':q(strip(k))+','+q(strip(v).replace(/&amp;/g,'&'))),'','Easting,Northing,Z A,Z B,dZ (B-A)'];
+  const{minE,minN,cell,nx}=r.g;
+  for(let k=0;k<r.D.length;k++){const d=r.D[k];if(d!==d)continue;out.push([(minE+((k%nx)+0.5)*cell).toFixed(3),(minN+(Math.floor(k/nx)+0.5)*cell).toFixed(3),r.ZA[k].toFixed(3),r.ZB[k].toFixed(3),d.toFixed(3)].join(','));}
+  return out.join('\n');
+}
+function cmpAt(E,N){const r=CMP.res;if(!r)return null;const{minE,minN,cell,nx,ny}=r.g,i=Math.floor((E-minE)/cell),j=Math.floor((N-minN)/cell);
+  if(i<0||j<0||i>=nx||j>=ny)return null;const k=j*nx+i,d=r.D[k];return d===d?{d,za:r.ZA[k],zb:r.ZB[k]}:null;}
+function cmpImageKey(){return[cmpRangeVal(),CMP.tol,CMP.grey,deutan].join(',');}
+function cmpImage(){
+  const r=CMP.res,key=cmpImageKey();if(r.img&&r.img.key===key)return r.img.c;
+  const{nx,ny}=r.g,c=document.createElement('canvas');c.width=nx;c.height=ny;
+  const g=c.getContext('2d'),im=g.createImageData(nx,ny);
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const d=r.D[j*nx+i];if(d!==d)continue;const col=cmpColor(d),o=((ny-1-j)*nx+i)*4;   // image row 0 = north edge
+    im.data[o]=col[0];im.data[o+1]=col[1];im.data[o+2]=col[2];im.data[o+3]=255;}
+  g.putImageData(im,0,0);r.img={key,c};return c;
+}
+function drawCmpMarks(proj){
+  if(!CMP.marks)return;const r=CMP.res;
+  ctx.font='700 11px ui-monospace,monospace';ctx.textAlign='left';ctx.textBaseline='middle';
+  [[r.pMax,'▲',`${r.max>0?'max fill':'max ΔZ'} ${cmpS(r.max)}`],[r.pMin,'▼',`${r.min<0?'max cut':'min ΔZ'} ${cmpS(r.min)}`]].forEach(([p,sym,t])=>{if(!p||p.d!==p.d)return;
+    const[x,y]=proj(p.E,p.N,p.zb);drawLabel(sym,x-5,y,'#ffd24a');drawLabel(t,x+8,y,'#ffd24a');});
+}
+function drawCmpBar(){
+  const R=cmpRangeVal(),h=cv.height/devicePixelRatio,x0=14,y0=h-62,W=170;
+  ctx.globalAlpha=0.92;canvasRawColors=true;
+  for(let i=0;i<W;i++){const col=cmpColor(-R+(i/(W-1))*2*R);ctx.fillStyle=`rgb(${col[0]|0},${col[1]|0},${col[2]|0})`;ctx.fillRect(x0+i,y0,1.5,10);}
+  canvasRawColors=false;ctx.globalAlpha=1;
+  ctx.font='10px ui-monospace,monospace';ctx.textBaseline='bottom';ctx.textAlign='left';drawLabel(`🆚 ΔZ ${CMP.res.B} − ${CMP.res.A}`,x0,y0-2,'#e8ecf6');
+  ctx.textBaseline='top';drawLabel('−'+R,x0,y0+12,'#e8ecf6');ctx.textAlign='center';drawLabel('0',x0+W/2,y0+12,'#e8ecf6');ctx.textAlign='right';drawLabel('+'+R,x0+W,y0+12,'#e8ecf6');ctx.textAlign='left';
+}
+function drawCmpMap2D(){
+  const r=CMP.res;if(!r||!CMP.show)return;const{minE,minN,cell,nx,ny}=r.g;
+  const[x0,y0]=W2S(minE,minN+ny*cell),[x1,y1]=W2S(minE+nx*cell,minN);
+  ctx.save();ctx.globalAlpha=CMP.opacity;ctx.imageSmoothingEnabled=false;ctx.drawImage(cmpImage(),x0,y0,x1-x0,y1-y0);ctx.restore();
+}
+function drawCmpOverlay(proj){const r=CMP.res;if(!r||!CMP.show)return;drawCmpMarks(proj);drawCmpBar();}
+// 3D: a mesh through the cell centers (downsampled to ≤ ~14k quads), draped on B and painter-sorted
+function drawCmpMap3D(){
+  const r=CMP.res;if(!r||!CMP.show)return;const{minE,minN,cell,nx,ny}=r.g;
+  if(!r.mesh){const k=Math.max(1,Math.ceil(Math.sqrt(nx*ny/14000))),q=[];
+    for(let j=0;j+k<ny;j+=k)for(let i=0;i+k<nx;i+=k){const ids=[j*nx+i,j*nx+i+k,(j+k)*nx+i+k,(j+k)*nx+i];
+      if(ids.some(id=>r.D[id]!==r.D[id]))continue;q.push(ids);}
+    r.mesh=q;}
+  const pr=projector(),P=new Map(),pt=id=>{let v=P.get(id);if(!v){v=pr(minE+((id%nx)+0.5)*cell,minN+(Math.floor(id/nx)+0.5)*cell,r.ZB[id]);P.set(id,v);}return v;};
+  const items=r.mesh.map(ids=>{const p=ids.map(pt);return{p,dep:p[0][2]+p[1][2]+p[2][2]+p[3][2],d:(r.D[ids[0]]+r.D[ids[1]]+r.D[ids[2]]+r.D[ids[3]])/4};});
+  items.sort((a,b)=>a.dep-b.dep);
+  ctx.globalAlpha=CMP.opacity;ctx.lineWidth=0.6;ctx.lineJoin='round';canvasRawColors=true;
+  items.forEach(it=>{const c=cmpColor(it.d),s=`rgb(${c[0]|0},${c[1]|0},${c[2]|0})`;ctx.fillStyle=ctx.strokeStyle=s;
+    ctx.beginPath();ctx.moveTo(it.p[0][0],it.p[0][1]);for(let m=1;m<4;m++)ctx.lineTo(it.p[m][0],it.p[m][1]);ctx.closePath();ctx.fill();ctx.stroke();});
+  canvasRawColors=false;ctx.globalAlpha=1;
+}
+function renderCmpSel(){
+  const names=SURFACES.map(s=>s.name);$('cmpSurfBtn').disabled=names.length<2;
+  if(!names.includes(CMP.a))CMP.a=names[0]||'';
+  if(!names.includes(CMP.b)||CMP.b===CMP.a)CMP.b=names.find(n=>n!==CMP.a)||'';
+  const opts=names.map(n=>`<option value="${n.replace(/"/g,'&quot;')}">${soEsc(n)}</option>`).join('');
+  $('cmpA').innerHTML=$('cmpB').innerHTML=opts;$('cmpA').value=CMP.a;$('cmpB').value=CMP.b;
+  if(typeof updateRailHint==='function')updateRailHint();
+}
+$('cmpSurfBtn').onclick=()=>{if($('cmpSurfBtn').disabled)return;renderCmpSel();const p=$('cmpPanel');p.classList.toggle('show');$('cmpSurfBtn').classList.toggle('on',p.classList.contains('show'));if(p.classList.contains('show'))cmpRender();};
+$('cmpCloseBtn').onclick=()=>{$('cmpPanel').classList.remove('show');$('cmpSurfBtn').classList.remove('on');};
+$('cmpA').onchange=()=>{CMP.a=$('cmpA').value;};
+$('cmpB').onchange=()=>{CMP.b=$('cmpB').value;};
+$('cmpSwapBtn').onclick=()=>{[CMP.a,CMP.b]=[CMP.b,CMP.a];$('cmpA').value=CMP.a;$('cmpB').value=CMP.b;if(CMP.res)cmpRun();};
+$('cmpRunBtn').onclick=()=>{CMP.a=$('cmpA').value;CMP.b=$('cmpB').value;const t=parseFloat($('cmpTol').value);CMP.tol=t>=0?t:0.1;const R=parseFloat($('cmpRange').value);CMP.range=R>0?R:null;
+  $('cmpRunBtn').textContent='⏳ Running…';setTimeout(()=>{try{cmpRun();}finally{$('cmpRunBtn').textContent='▶ Run comparison';}},20);};
+$('cmpTol').onchange=()=>{const t=parseFloat($('cmpTol').value);if(t>=0&&CMP.res){CMP.tol=t;cmpRun();}};
+$('cmpRange').onchange=()=>{const R=parseFloat($('cmpRange').value);CMP.range=R>0?R:null;if(CMP.res){cmpRender();draw();}};
+$('cmpShow').onchange=()=>{CMP.show=$('cmpShow').checked;draw();};
+$('cmpGrey').onchange=()=>{CMP.grey=$('cmpGrey').checked;if(CMP.res){cmpRender();draw();}};
+$('cmpMarks').onchange=()=>{CMP.marks=$('cmpMarks').checked;draw();};
+$('cmpOpacity').oninput=()=>{CMP.opacity=+$('cmpOpacity').value;draw();};
+$('cmpClearBtn').onclick=()=>{CMP.res=null;cmpRender();draw();hud('🆚 comparison cleared');};
+$('cmpCsvBtn').onclick=()=>{if(CMP.res)downloadBlob(new Blob([cmpCSV()],{type:'text/csv'}),`surface-compare-${CMP.res.B}-minus-${CMP.res.A}.csv`.replace(/[^\w.\-]+/g,'_'));};
 // A dark halo behind every label keeps it readable where two layers' geometry (or two
 // networks' manholes sitting at the same physical intersection) overlap — plain fillText
 // alone goes illegible the instant a label lands on top of another color/line.
@@ -1171,6 +1437,7 @@ function draw2D(){
       ctx.closePath();ctx.stroke();});
   });
   ctx.globalAlpha=1;
+  drawCmpMap2D();                                           // ΔZ map over the wireframe so the misfit reads clearly
   drawContours((E,N)=>W2S(E,N));
   drawSlopeArrows((E,N)=>W2S(E,N));
   drawRainArea((E,N)=>W2S(E,N),false);
@@ -1215,6 +1482,7 @@ function draw2D(){
   drawMeasurements((E,N)=>W2S(E,N));
   drawStaOff((E,N)=>W2S(E,N));
   drawDeleteHover();
+  drawCmpOverlay((E,N)=>W2S(E,N));
   drawStreetNames((E,N)=>W2S(E,N),false);
   drawMapError();
   drawSnapMarker();
@@ -1238,6 +1506,7 @@ function draw3D(){
       tri.forEach((p,i)=>{const s3=P3(p.E,p.N,p.Z);i?ctx.lineTo(s3[0],s3[1]):ctx.moveTo(s3[0],s3[1]);});
       ctx.closePath();ctx.stroke();});
   });
+  ctx.globalAlpha=1;drawCmpMap3D();
   ctx.globalAlpha=1;
   drawContours((E,N,Z)=>P3(E,N,Z));
   drawSlopeArrows((E,N,Z)=>P3(E,N,Z));
@@ -1277,6 +1546,7 @@ function draw3D(){
   drawSlopeMeasurements((E,N,Z)=>P3(E,N,Z));
   drawMeasurements((E,N,Z)=>P3(E,N,Z));
   if(MEASURE.on)drawSnapMarker();
+  drawCmpOverlay((E,N,Z)=>P3(E,N,Z));
   drawStreetNames((E,N,Z)=>P3(E,N,Z),true);
   drawPivotMarkers();
   drawViewCube();
@@ -4346,7 +4616,7 @@ function importDXF(text){
   parseDXFBlocks(split(sections.ENTITIES)).forEach(b=>emit(b,I,null,0));
   if(!nEnt){hud('no recognized entities found (LINE / ARC / (LW)POLYLINE / SPLINE / ELLIPSE / CIRCLE / POINT / TEXT / MTEXT / HATCH / INSERT / 3DFACE)');return;}
   renderLayerPanel();updateJobPill();scheduleStreetFetch();
-  $('fitBtn').disabled=false;$('elevBtn').disabled=SURFACES.length===0;$('waterBtn').disabled=SURFACES.length===0;$('waterDumpBtn').disabled=SURFACES.length===0;$('surfaceDisplayBtn').disabled=SURFACES.length===0;$('elevSpotsBtn').disabled=SURFACES.length===0;$('slopeBtn').disabled=SURFACES.length===0;$('rainPaintToolBtn').disabled=SURFACES.length===0;rainTriCache=null;pipeGraphCache=null;profEGCache.clear();if(PROF.surfaces)SURFACES.forEach(sf=>PROF.surfaces.add(sf.name));renderSlopeSurfSel();
+  $('fitBtn').disabled=false;$('elevBtn').disabled=SURFACES.length===0;$('waterBtn').disabled=SURFACES.length===0;$('waterDumpBtn').disabled=SURFACES.length===0;$('surfaceDisplayBtn').disabled=SURFACES.length===0;$('elevSpotsBtn').disabled=SURFACES.length===0;$('slopeBtn').disabled=SURFACES.length===0;$('rainPaintToolBtn').disabled=SURFACES.length===0;rainTriCache=null;pipeGraphCache=null;profEGCache.clear();if(PROF.surfaces)SURFACES.forEach(sf=>PROF.surfaces.add(sf.name));renderSlopeSurfSel();renderCmpSel();
   $('orbitBtn').disabled=false;$('snapBtn').disabled=false;$('measureBtn').disabled=false;$('deleteBtn').disabled=false;
   if(hadNothing)fit();else draw();
   const sk=Object.keys(skipped).filter(t=>!['VIEWPORT','SEQEND','VERTEX','ENDBLK'].includes(t));
@@ -4494,7 +4764,7 @@ function importLandXML(text){
   const{nAlign,nCurve,nProfile}=importAlignments(doc);
   if(!nSurf&&!nPts&&!nNet&&!nAlign){hud('no <Surface> (TIN), <CgPoint>, <PipeNetwork>, or <Alignment> data found in this file');return;}
   renderLayerPanel();updateJobPill();scheduleStreetFetch();
-  $('fitBtn').disabled=false;$('elevBtn').disabled=SURFACES.length===0;$('waterBtn').disabled=SURFACES.length===0;$('waterDumpBtn').disabled=SURFACES.length===0;$('surfaceDisplayBtn').disabled=SURFACES.length===0;$('elevSpotsBtn').disabled=SURFACES.length===0;$('slopeBtn').disabled=SURFACES.length===0;$('rainPaintToolBtn').disabled=SURFACES.length===0;rainTriCache=null;pipeGraphCache=null;profEGCache.clear();if(PROF.surfaces)SURFACES.forEach(sf=>PROF.surfaces.add(sf.name));renderSlopeSurfSel();
+  $('fitBtn').disabled=false;$('elevBtn').disabled=SURFACES.length===0;$('waterBtn').disabled=SURFACES.length===0;$('waterDumpBtn').disabled=SURFACES.length===0;$('surfaceDisplayBtn').disabled=SURFACES.length===0;$('elevSpotsBtn').disabled=SURFACES.length===0;$('slopeBtn').disabled=SURFACES.length===0;$('rainPaintToolBtn').disabled=SURFACES.length===0;rainTriCache=null;pipeGraphCache=null;profEGCache.clear();if(PROF.surfaces)SURFACES.forEach(sf=>PROF.surfaces.add(sf.name));renderSlopeSurfSel();renderCmpSel();
   $('orbitBtn').disabled=false;$('snapBtn').disabled=false;$('measureBtn').disabled=false;$('deleteBtn').disabled=false;
   $('geomLabelsBtn').disabled=ALIGNMENTS.length===0;$('staOffBtn').disabled=ALIGNMENTS.length===0;$('cutSheetBtn').disabled=ALIGNMENTS.length===0;
   $('profileBtn').disabled=ALIGNMENTS.length===0;
@@ -5016,6 +5286,7 @@ cv.addEventListener('pointermove',e=>{
     if(pv||orbitHover){orbitHover=pv;if(pv)hud(`🎯 pivot: ${describePivot(pv)}`);draw();}
     return;
   }
+  if(!drag&&!is3D&&!profileOn&&CMP.res&&CMP.show){const[E,N]=S2W(sx,sy),q=cmpAt(E,N);if(q)hud(`🆚 ΔZ ${cmpS(q.d)} (${Math.abs(q.d)<=CMP.tol?'within ±'+CMP.tol:q.d>0?'B above A — fill':'B below A — cut'}) · A ${q.za.toFixed(3)} · B ${q.zb.toFixed(3)} · E ${E.toFixed(2)} N ${N.toFixed(2)}`);}
   if(!drag&&!is3D&&!profileOn&&GEOM_POINTS.length){const cp=curvePointHit(sx,sy);cv.style.cursor=cp?'pointer':'crosshair';if(cp)hud(`click ${cp.type} to show ${cp.align.name}'s curve properties`);}
   if(!drag)return;
   if(drag.orbit){if(drag.shift){orbit.ox=drag.ox+(sx-drag.sx);orbit.oy=drag.oy+(sy-drag.sy);}
@@ -5264,7 +5535,7 @@ function resetPanels(){
   });
   hud('panels reset to their default positions');
 }
-[['layerPanel'],['curvePanel'],['cutPanel'],['pipeLabelPanel'],['surfaceDisplayPanel'],['geomLabelPanel'],['geomTablePanel'],['elevSpotsPanel'],['slopePanel'],['measurePanel'],['staOffPanel'],['profilePanel'],
+[['layerPanel'],['curvePanel'],['cutPanel'],['pipeLabelPanel'],['surfaceDisplayPanel'],['cmpPanel'],['geomLabelPanel'],['geomTablePanel'],['elevSpotsPanel'],['slopePanel'],['measurePanel'],['staOffPanel'],['profilePanel'],
  ['view3dBox','⟲ 3D View'],['rainBox','🌧 Rain & Drainage'],['snapBox','🧲 Snap'],['legend','Legend',{collapsed:true}]]
   .forEach(([id,title,opt])=>makeFloating($(id),title||'',opt));
 $('resetPanelsBtn').onclick=resetPanels;
@@ -5383,7 +5654,7 @@ window.addEventListener('keydown',e=>{
 
 
 /* ---------- version badge — CHANGED ON EVERY PUSH (new animal + name + build+1; see CLAUDE.md), mirroring FBK-Checker's own fruit badge ---------- */
-const VERSION={animal:'🐳',name:'WHALE',build:47};
+const VERSION={animal:'🦈',name:'SHARK',build:48};
 function rotateAnimal(){const b=$('animalBadge');b.style.transform='rotate(360deg)';setTimeout(()=>{b.style.transform='rotate(0deg)';},200);}
 function showVersion(){const b=$('animalBadge');b.textContent=`${VERSION.animal} ${VERSION.name} · b${VERSION.build}`;
   b.title=`Build ${VERSION.build} · ${VERSION.name} — if this matches what Claude pushed, you're on the latest (no cache)`;}

@@ -49,6 +49,7 @@ The badge renders as `<emoji> <NAME> · b<build>`.
 | 45 | 🦅 EAGLE | 🎯 Sta / Offset tool: pick an alignment (click it or the panel), then click any object (snapped) for its station + offset LT/RT, labeled on the map, table + CSV |
 | 46 | 🐝 BEE | 🗑 Delete tool (Edit group): hover = red highlight, click deletes DXF entities / whole alignments / points / manholes (+ pipes) / pipes / picks / spots; Ctrl+Z / ↶ Undo delete |
 | 47 | 🐳 WHALE | 🚰 pipes at true size from the XML diameter: long-short dash CL, thin dashed inner walls, heavier solid outer walls (file thickness or D/12+1"), trimmed at structure walls |
+| 48 | 🦈 SHARK | 🆚 Compare Surfaces: base vs compare TIN on a common grid, fit diagnostics (bias / σ / RMSE / NMAD / % in tolerance / cut-fill / best shift + tilt / vertex check) + ΔZ color map in 2D and 3D, CSV |
 
 ## Workflow
 

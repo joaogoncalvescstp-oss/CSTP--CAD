@@ -508,6 +508,32 @@ dependencies, and nothing to install.
   exports to CSV. A point off the target surface is rejected. It only falls
   back to a snapped CAD point/line's own Z, never another TIN's elevation.
 
+## 🆚 Compare Surfaces
+
+- **🆚 Compare Surfaces** (Surface group, needs two TINs) compares a **base**
+  surface A (design / prior survey) with a **compare** surface B (as-built /
+  new survey). ⇄ swaps them. Both TINs are sampled at the cell centers of one
+  grid over their plan overlap (cell size auto ≈ 40,000 cells, or typed in)
+  and **ΔZ = B − A** is taken per cell: + = B above A (fill), − = B below A
+  (cut).
+- **Diagnostics**: mean (bias), median, std deviation, RMSE, MAE, robust
+  NMAD, 95th / 99th percentile of |ΔZ|, min / max ΔZ with their location,
+  % within ± tolerance (and above / below it), R² of the two elevations,
+  overlap area as a share of each surface, fill / cut / net volume (cu ft and
+  CY), the vertical shift that best fits B to A and the RMSE after it, the
+  tilt of ΔZ (best-fit plane: % and bearing) and the RMSE after shift + tilt,
+  and B's own TIN vertices checked directly against A (no grid).
+- A **verdict** (✅ excellent / 🟢 good / 🟡 fair / 🔴 poor, from RMSE and
+  % within tolerance) plus notes when the data shows a systematic vertical
+  shift (datum / control), a tilt, local outliers, or only a partial overlap.
+- **Color map** of ΔZ on the drawing in 2D plan and draped in ⟲ 3D:
+  diverging blue (cut) → white → red (fill), or blue → orange in 👁 deutan
+  mode; range auto (95th percentile) or typed; optional grey for cells within
+  tolerance; opacity slider; ▲ / ▼ markers on the largest fill / cut and an
+  on-canvas color bar. Hover the map in 2D for ΔZ, A and B under the cursor.
+  A ΔZ histogram (with ± tolerance and mean) sits in the panel.
+- **⬇ CSV** exports the diagnostics and every grid cell (E, N, Z A, Z B, ΔZ).
+
 ## 3D orbit view, aerial MAP background, and CAD object snap
 
 Three subsystems ported over from this project's sibling app, FBK-Checker,
