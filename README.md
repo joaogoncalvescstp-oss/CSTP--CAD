@@ -534,6 +534,28 @@ dependencies, and nothing to install.
   A ΔZ histogram (with ± tolerance and mean) sits in the panel.
 - **⬇ CSV** exports the diagnostics and every grid cell (E, N, Z A, Z B, ΔZ).
 
+## ✂ Split LAS / LAZ point clouds
+
+- **✂ Split LAS/LAZ** (Point Cloud group in the tool rail, works with no drawing loaded)
+  cuts a big `.las` / `.laz` into smaller files:
+  - **Tile size (grid)** — square tiles snapped to round coordinates; each file is named
+    with its tile's lower-left corner (`name_E500000_N150000.las`). Empty tiles are skipped.
+    The default size is a round number giving about 5 M points per tile.
+  - **N × M grid** — the cloud's extent cut into equal columns × rows (`name_r01_c02.las`).
+  - **Point count** — a new file every N points, in file order (`name_part001.las`).
+  - **Keep 1 of every N** thins the cloud at the same time (1 = keep all).
+- The file is **streamed**, never loaded whole, so multi-GB clouds work. A LAZ is read chunk
+  by chunk through its chunk table (decoded in JS) and each chunk is decompressed by
+  [laz-perf](https://github.com/hobuinc/laz-perf) (WebAssembly, ~0.2 MB, lazy-loaded from
+  cdn.jsdelivr.net the first time). An old LAZ without a chunk table falls back to decoding
+  the whole file at once (up to ~1.6 GB).
+- Pieces are written as **uncompressed `.las`** with the same version, point format, extra
+  bytes, VLRs / EVLRs and coordinate system (LASzip / COPC records dropped); point count,
+  per-return counts and bounds are recomputed. LAS is ~5–10× bigger than LAZ for the same
+  points — re-compress with LAStools / PDAL / CloudCompare if disk space matters.
+- In Chrome / Edge, **📁 Save straight into a folder** writes each piece directly to disk
+  (no RAM limit). Otherwise the pieces stay in the browser with a ⬇ link each and ⬇ All.
+
 ## 3D orbit view, aerial MAP background, and CAD object snap
 
 Three subsystems ported over from this project's sibling app, FBK-Checker,

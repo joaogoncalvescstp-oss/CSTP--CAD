@@ -172,6 +172,9 @@ label.btn.file:focus-within{outline:2px solid var(--focus);outline-offset:1px}
       <button class="btn" id="surfaceDisplayBtn" data-need="a TIN surface (LandXML)" disabled title="Choose how a TIN surface is drawn — wireframe on/off, contour lines, slope arrows">🗻 Surface Display</button>
       <button class="btn" id="cmpSurfBtn" data-need="two TIN surfaces (LandXML)" disabled title="🆚 Compare Surfaces — pick a base (A) and a compare (B) TIN; samples both on a common grid and reports how well they fit (mean / std dev / RMSE / MAE / NMAD, extremes, % within tolerance, cut / fill volumes, best vertical shift and tilt, B's vertices vs A) with a ΔZ color map (B − A) on the drawing in 2D and 3D">🆚 Compare Surfaces</button>
     </div>
+    <div class="rg" data-name="Point Cloud" role="group" aria-labelledby="rgCloud"><div class="rgh" id="rgCloud">Point Cloud</div>
+      <button class="btn" id="lazSplitBtn" title="✂ Split LAS / LAZ — cut a big point cloud into smaller files: a grid of tiles by size (e.g. 500 × 500 ft), an N × M grid over its extent, or every N points; optional thinning (keep 1 of every N). The file is streamed chunk by chunk (never loaded whole), LAZ is decoded by laz-perf (WebAssembly, ~0.2 MB from cdn.jsdelivr.net the first time) and each piece is written as a plain .las with the same point format, VLRs and coordinate system — straight into a folder you pick (Chrome / Edge) or as downloads">✂ Split LAS/LAZ</button>
+    </div>
     <div class="rg" data-name="Water" role="group" aria-labelledby="rgWater"><div class="rgh" id="rgWater">Water</div>
       <button class="btn" id="waterBtn" data-need="a TIN surface (LandXML)" disabled title="Animate droplets following each triangle's own steepest-descent direction across the visible TIN surface(s) — a stylized visual approximation, not a hydrology/runoff model. Renders on the real 3D terrain in ⟲ 3D orbit too, not just 2D plan">🌊 Water Flow</button>
       <button class="btn" id="rainPaintToolBtn" data-need="a TIN surface (LandXML)" disabled title="🖌 Paint the area where 🌊 Water Flow rain falls — drag on the drawing in 2D plan (Esc stops). Switches the rain to Painted areas only; set it back to Whole site from the 🌧 Rain box">🖌 Rain Area</button>
@@ -339,6 +342,32 @@ label.btn.file:focus-within{outline:2px solid var(--focus);outline-offset:1px}
       <div id="cmpVerdict" style="margin-bottom:6px;font-size:12px"></div>
       <canvas id="cmpHist" height="80" style="width:100%;height:80px;display:none;margin-bottom:6px;background:var(--panel2);border-radius:5px"></canvas>
       <div style="overflow:auto;max-height:min(38vh,320px)"><table id="cmpTable" style="width:100%;border-collapse:collapse;font-size:11px"></table></div>
+    </div>
+    <div class="panel" id="lazPanel" style="width:400px;left:auto;right:12px;z-index:2">
+      <h4><span>✂ Split LAS / LAZ</span><button id="lazCloseBtn" title="Close">✕</button></h4>
+      <details class="help"><summary>ℹ How this works</summary><p class="note">Pick a <b>.las</b> or <b>.laz</b> point cloud and how to cut it: <b>Tile size</b> makes a square grid snapped to round coordinates (file names carry each tile's lower-left E / N), <b>N × M grid</b> splits the cloud's extent into equal cells, <b>Point count</b> starts a new file every N points (in file order). <b>Keep 1 of every N</b> thins the cloud at the same time. The file is read chunk by chunk, so even multi-GB clouds work; LAZ is decompressed with laz-perf (WebAssembly, downloaded once from cdn.jsdelivr.net). Pieces are written as uncompressed <b>.las</b> (same point format, extra bytes, VLRs and coordinate system; point counts, return counts and bounds recomputed) — a .las is about 5–10× the size of the same points in .laz, so re-compress with LAStools / PDAL / CloudCompare if disk space matters. In Chrome / Edge the pieces stream straight into a folder you choose; elsewhere they come out as downloads.</p></details>
+      <label class="btn file" style="display:block;text-align:center;margin-bottom:8px" title="Choose a .las or .laz file">📂 Choose .las / .laz…<input type="file" id="lazInput" accept=".las,.laz"></label>
+      <div id="lazInfo" class="note" style="margin-bottom:8px">No file chosen.</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px">
+        <div><label style="display:block;font-size:11px;color:var(--mut);margin:0 0 2px">Split by</label><select id="lazMode" style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--rule);border-radius:5px;padding:4px"><option value="size">Tile size (grid)</option><option value="grid">N × M grid</option><option value="count">Point count</option></select></div>
+        <div><label style="display:block;font-size:11px;color:var(--mut);margin:0 0 2px" title="Thinning: 1 keeps every point, 2 keeps every 2nd point, 10 every 10th…">Keep 1 of every</label><input type="number" id="lazThin" min="1" step="1" value="1" style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--rule);border-radius:5px;padding:4px"></div>
+      </div>
+      <div id="lazOptSize" style="margin-bottom:6px"><label style="display:block;font-size:11px;color:var(--mut);margin:0 0 2px">Tile size (file units, square)</label><input type="number" id="lazTile" min="0" step="any" style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--rule);border-radius:5px;padding:4px"></div>
+      <div id="lazOptGrid" style="display:none;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px">
+        <div><label style="display:block;font-size:11px;color:var(--mut);margin:0 0 2px">Columns (E–W)</label><input type="number" id="lazNx" min="1" step="1" value="2" style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--rule);border-radius:5px;padding:4px"></div>
+        <div><label style="display:block;font-size:11px;color:var(--mut);margin:0 0 2px">Rows (N–S)</label><input type="number" id="lazNy" min="1" step="1" value="2" style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--rule);border-radius:5px;padding:4px"></div>
+      </div>
+      <div id="lazOptCount" style="display:none;margin-bottom:6px"><label style="display:block;font-size:11px;color:var(--mut);margin:0 0 2px">Points per piece</label><input type="number" id="lazPer" min="1" step="1" value="5000000" style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--rule);border-radius:5px;padding:4px"></div>
+      <div id="lazEst" class="note" style="margin-bottom:8px"></div>
+      <div style="display:flex;gap:6px;margin-bottom:8px">
+        <button class="btn gold" id="lazRunBtn" style="flex:2" disabled>▶ Split</button>
+        <button class="btn" id="lazCancelBtn" style="flex:1" disabled>■ Cancel</button>
+        <button class="btn" id="lazDlAllBtn" style="flex:1" disabled title="Download every piece (the browser may ask once to allow multiple downloads)">⬇ All</button>
+      </div>
+      <label style="display:flex;align-items:center;gap:4px;font-size:11px;margin-bottom:6px;cursor:pointer" title="Chrome / Edge: write the pieces straight into a folder (no RAM limit). Off = keep them in the browser and download"><input type="checkbox" id="lazToFolder" checked> 📁 Save straight into a folder</label>
+      <div style="height:6px;background:var(--panel2);border-radius:3px;overflow:hidden;margin-bottom:4px"><div id="lazBar" style="height:100%;width:0;background:var(--accent);transition:width .15s"></div></div>
+      <div id="lazStatus" class="note" style="margin-bottom:6px"></div>
+      <div style="overflow:auto;max-height:min(34vh,300px)"><table id="lazTable" style="width:100%;border-collapse:collapse;font-size:11px"></table></div>
     </div>
     <div class="panel" id="geomLabelPanel">
       <h4><span>Label Geometry Points</span><button id="geomLabelCloseBtn" title="Close">✕</button></h4>
@@ -1314,6 +1343,255 @@ $('cmpMarks').onchange=()=>{CMP.marks=$('cmpMarks').checked;draw();};
 $('cmpOpacity').oninput=()=>{CMP.opacity=+$('cmpOpacity').value;draw();};
 $('cmpClearBtn').onclick=()=>{CMP.res=null;cmpRender();draw();hud('🆚 comparison cleared');};
 $('cmpCsvBtn').onclick=()=>{if(CMP.res)downloadBlob(new Blob([cmpCSV()],{type:'text/csv'}),`surface-compare-${CMP.res.B}-minus-${CMP.res.A}.csv`.replace(/[^\w.\-]+/g,'_'));};
+/* ---------- ✂ split a LAS / LAZ point cloud into smaller pieces ----------
+   The file is streamed, never loaded whole: a LAZ is read chunk by chunk through its chunk
+   table (decoded here with LASzip's own arithmetic coder) and each chunk is decompressed by
+   laz-perf's ChunkDecoder (WASM, lazy-loaded from jsDelivr); a plain LAS is read record by
+   record. Every point is routed to a piece (grid by tile size, N × M grid, or every N points,
+   with optional thinning) and each piece is written as an uncompressed LAS 1.x with the same
+   point format / record length / VLRs / EVLRs (minus LASzip / COPC ones), its point count,
+   per-return counts and bounds recomputed. Pieces stream into a folder (File System Access
+   API, Chrome / Edge) or collect as Blobs for download. */
+const LAZPERF_BASE='https://cdn.jsdelivr.net/npm/laz-perf@0.0.7/lib/web/';
+let lazPerfPromise=null;
+function loadLazPerf(){
+  return lazPerfPromise||(lazPerfPromise=new Promise((res,rej)=>{
+    if(window.createLazPerf)return res(window.createLazPerf);
+    const s=document.createElement('script');s.src=LAZPERF_BASE+'laz-perf.js';
+    s.onload=()=>window.createLazPerf?res(window.createLazPerf):rej(new Error('laz-perf did not load'));
+    s.onerror=()=>rej(new Error('could not download laz-perf from cdn.jsdelivr.net'));
+    document.head.appendChild(s);
+  }).then(f=>f({locateFile:p=>LAZPERF_BASE+p})).catch(e=>{lazPerfPromise=null;throw e;}));
+}
+// LASzip arithmetic decoder + integer decompressor — just enough to read a LAZ chunk table
+function lzDecoder(u8,pos){
+  let value=0,length=0xFFFFFFFF;const rb=()=>pos<u8.length?u8[pos++]:0;
+  for(let i=0;i<4;i++)value=(value*256+rb())>>>0;
+  const renorm=()=>{do{value=((value<<8)|rb())>>>0;length=(length<<8)>>>0;}while(length<0x01000000);};
+  const bitModel=()=>({b0:1,bc:2,p:1<<12,cyc:4,left:4});
+  const bitUpd=m=>{if((m.bc+=m.cyc)>8192){m.bc=(m.bc+1)>>>1;m.b0=(m.b0+1)>>>1;if(m.b0===m.bc)++m.bc;}
+    m.p=Math.floor(m.b0*Math.floor(0x80000000/m.bc)/262144);m.cyc=Math.min(64,(5*m.cyc)>>>2);m.left=m.cyc;};
+  const symModel=n=>{const m={n,last:n-1,dist:new Float64Array(n),cnt:new Float64Array(n),tot:0,cyc:n,tsize:0,tshift:0,tab:null};
+    if(n>16){let tb=3;while(n>(1<<(tb+2)))++tb;m.tsize=1<<tb;m.tshift=15-tb;m.tab=new Int32Array(m.tsize+2);}
+    m.cnt.fill(1);symUpd(m);m.left=m.cyc=(n+6)>>>1;return m;};
+  const symUpd=m=>{if((m.tot+=m.cyc)>32768){m.tot=0;for(let k=0;k<m.n;k++)m.tot+=(m.cnt[k]=(m.cnt[k]+1)>>>1);}
+    const scale=Math.floor(0x80000000/m.tot);let sum=0,s=0;
+    for(let k=0;k<m.n;k++){m.dist[k]=Math.floor(scale*sum/65536);sum+=m.cnt[k];
+      if(m.tab){const w=Math.floor(m.dist[k]/2**m.tshift);while(s<w)m.tab[++s]=k-1;}}
+    if(m.tab){m.tab[0]=0;while(s<=m.tsize)m.tab[++s]=m.n-1;}
+    m.cyc=Math.min((5*m.cyc)>>>2,(m.n+6)<<3);m.left=m.cyc;};
+  const decBit=m=>{const x=m.p*(length>>>13);const sym=value>=x;if(!sym){length=x;++m.b0;}else{value=(value-x)>>>0;length=(length-x)>>>0;}
+    if(length<0x01000000)renorm();if(--m.left===0)bitUpd(m);return sym?1:0;};
+  const decSym=m=>{let s,x,y=length,n;
+    if(m.tab){length=length>>>15;const dv=Math.floor(value/length),t=dv>>>m.tshift;s=m.tab[t];n=m.tab[t+1]+1;
+      while(n>s+1){const k=(s+n)>>>1;if(m.dist[k]>dv)n=k;else s=k;}
+      x=m.dist[s]*length;if(s!==m.last)y=m.dist[s+1]*length;}
+    else{x=s=0;length=length>>>15;n=m.n;let k=n>>>1;
+      do{const z=length*m.dist[k];if(z>value){n=k;y=z;}else{s=k;x=z;}}while((k=(s+n)>>>1)!==s);}
+    value=(value-x)>>>0;length=(y-x)>>>0;if(length<0x01000000)renorm();++m.cnt[s];if(--m.left===0)symUpd(m);return s;};
+  const rdBits=b=>{if(b>19){const lo=rdBits(16);return rdBits(b-16)*65536+lo;}
+    length=length>>>b;const sym=Math.floor(value/length);value=(value-length*sym)>>>0;if(length<0x01000000)renorm();return sym;};
+  // IntegerCompressor(bits=32, contexts=2, bits_high=8)
+  const mBits=[symModel(33),symModel(33)],mCorr=[bitModel()];for(let i=1;i<32;i++)mCorr[i]=symModel(1<<Math.min(i,8));
+  const corr=ctx=>{const k=decSym(mBits[ctx]);let c;
+    if(!k)return decBit(mCorr[0]);
+    if(k<32){if(k<=8)c=decSym(mCorr[k]);else{const k1=k-8;c=decSym(mCorr[k])*2**k1+rdBits(k1);}
+      return c>=2**(k-1)?c+1:c-(2**k-1);}
+    return -2147483648;};
+  return {int:(pred,ctx)=>(pred+corr(ctx))|0};
+}
+const lasStr=(u8,a,n)=>{let s='';for(let i=0;i<n&&u8[a+i];i++)s+=String.fromCharCode(u8[a+i]);return s.trim();};
+const lasRead=async(file,a,b)=>new Uint8Array(await file.slice(a,b).arrayBuffer());
+async function lasOpen(file){
+  let u8=await lasRead(file,0,Math.min(file.size,375));
+  if(lasStr(u8,0,4)!=='LASF')throw new Error('not a LAS / LAZ file (no LASF signature)');
+  let dv=new DataView(u8.buffer);const offPts=dv.getUint32(96,true);
+  u8=await lasRead(file,0,Math.min(file.size,offPts+8));dv=new DataView(u8.buffer);
+  const H={file,name:file.name,size:file.size,vMaj:u8[24],vMin:u8[25],hdrSize:dv.getUint16(94,true),offPts,nVlr:dv.getUint32(100,true),
+    fmtRaw:u8[104],recLen:dv.getUint16(105,true),n:dv.getUint32(107,true),
+    scale:[131,139,147].map(o=>dv.getFloat64(o,true)),offset:[155,163,171].map(o=>dv.getFloat64(o,true)),
+    max:[179,195,211].map(o=>dv.getFloat64(o,true)),min:[187,203,219].map(o=>dv.getFloat64(o,true)),evlrStart:0,nEvlr:0,crs:''};
+  H.pdrf=H.fmtRaw&0x3F;H.laz=!!(H.fmtRaw&0xC0);
+  if(H.vMin>=4&&H.hdrSize>=375){const n64=Number(dv.getBigUint64(247,true));if(n64)H.n=n64;H.evlrStart=Number(dv.getBigUint64(235,true));H.nEvlr=dv.getUint32(243,true);}
+  H.hdr=u8.slice(0,H.hdrSize);H.vlrs=[];
+  for(let i=0,p=H.hdrSize;i<H.nVlr&&p+54<=u8.length;i++){const user=lasStr(u8,p+2,16),rid=dv.getUint16(p+18,true),len=dv.getUint16(p+20,true);
+    const v={user,rid,bytes:u8.slice(p,p+54+len)};H.vlrs.push(v);p+=54+len;
+    if(user==='laszip encoded'&&rid===22204){const d=new DataView(v.bytes.buffer,54);H.lzCompressor=d.getUint16(0,true);H.chunkSize=d.getUint32(12,true);}
+    if(user==='LASF_Projection'&&rid===2112)H.crs=lasStr(v.bytes,54,Math.min(len,400)).replace(/^(PROJCS|PROJCRS|GEOGCS)\["([^"]*)".*/s,'$2');
+    else if(user==='LASF_Projection'&&rid===34735&&!H.crs)H.crs='GeoTIFF keys';}
+  H.evlrs=[];
+  if(H.nEvlr&&H.evlrStart>0&&H.evlrStart<file.size){const e=await lasRead(file,H.evlrStart,file.size),ed=new DataView(e.buffer);
+    for(let i=0,p=0;i<H.nEvlr&&p+60<=e.length;i++){const len=Number(ed.getBigUint64(p+20,true));H.evlrs.push({user:lasStr(e,p+2,16),rid:ed.getUint16(p+18,true),bytes:e.slice(p,p+60+len)});p+=60+len;}}
+  if(H.laz){H.ctOff=Number(dv.getBigInt64(offPts,true));
+    if(!(H.ctOff>offPts&&H.ctOff<file.size)){const t=await lasRead(file,file.size-8,file.size);H.ctOff=Number(new DataView(t.buffer).getBigInt64(0,true));}
+    try{H.chunks=await lazChunkTable(file,H);}catch(e){H.chunks=null;H.ctErr=e.message;}}
+  return H;
+}
+async function lazChunkTable(file,H){
+  if(H.lzCompressor!==2&&H.lzCompressor!==3)throw new Error('not chunked LAZ');
+  if(!(H.ctOff>H.offPts&&H.ctOff<file.size))throw new Error('no chunk table');
+  const hd=new DataView((await lasRead(file,H.ctOff,H.ctOff+8)).buffer),nc=hd.getUint32(4,true);
+  if(!nc||nc>1e8)throw new Error('bad chunk table');
+  const vari=H.chunkSize===0xFFFFFFFF,buf=await lasRead(file,H.ctOff+8,Math.min(file.size,H.ctOff+8+nc*(vari?20:10)+64));
+  const dec=lzDecoder(buf,0),sizes=new Array(nc),counts=new Array(nc);let pc=0,ps=0;
+  for(let i=0;i<nc;i++){if(vari)pc=counts[i]=dec.int(i?pc:0,0);ps=sizes[i]=dec.int(i?ps:0,1);}
+  if(!vari){let left=H.n;for(let i=0;i<nc;i++){counts[i]=Math.min(H.chunkSize,left);left-=counts[i];}}
+  const chunks=[];let at=H.offPts+8,tot=0;
+  for(let i=0;i<nc;i++){if(sizes[i]<=0||counts[i]<0)throw new Error('bad chunk table');chunks.push({at,size:sizes[i],n:counts[i]});at+=sizes[i];tot+=counts[i];}
+  if(at>H.ctOff||tot!==H.n)throw new Error('chunk table does not match the header');
+  return chunks;
+}
+// yields {u8, n} batches of raw point records; onBytes(bytesRead) for progress
+async function* lasBatches(H,onBytes){
+  const R=H.recLen;
+  if(!H.laz){const per=Math.max(1,Math.floor((8<<20)/R));
+    for(let i=0;i<H.n;i+=per){const k=Math.min(per,H.n-i),a=H.offPts+i*R;yield {u8:await lasRead(H.file,a,a+k*R),n:k};onBytes(a+k*R);}return;}
+  const LP=await loadLazPerf();
+  if(H.chunks){
+    for(let ci=0;ci<H.chunks.length;){let cj=ci,bytes=0;while(cj<H.chunks.length&&(cj===ci||bytes+H.chunks[cj].size<(16<<20)))bytes+=H.chunks[cj++].size;
+      const a=H.chunks[ci].at,raw=await lasRead(H.file,a,a+bytes);
+      for(;ci<cj;ci++){const c=H.chunks[ci];if(!c.n)continue;
+        const inP=LP._malloc(c.size+64),outP=LP._malloc(c.n*R);
+        try{LP.HEAPU8.set(raw.subarray(c.at-a,c.at-a+c.size),inP);LP.HEAPU8.fill(0,inP+c.size,inP+c.size+64);
+          const d=new LP.ChunkDecoder();try{d.open(H.pdrf,R,inP);for(let k=0;k<c.n;k++)d.getPoint(outP+k*R);}finally{d.delete();}
+          yield {u8:LP.HEAPU8.slice(outP,outP+c.n*R),n:c.n};}
+        finally{LP._free(inP);LP._free(outP);}}
+      onBytes(a+bytes);}
+    return;}
+  // no usable chunk table (old point-wise LAZ / streamed writer) → whole-file decoder
+  if(H.size>1.6e9)throw new Error(`this LAZ has no usable chunk table (${H.ctErr||'?'}) and is too big to decode in one piece in the browser`);
+  const all=await lasRead(H.file,0,H.size),fp=LP._malloc(all.length);LP.HEAPU8.set(all,fp);
+  const z=new LP.LASZip();
+  try{z.open(fp,all.length);const per=50000,op=LP._malloc(per*R);
+    try{for(let i=0;i<H.n;i+=per){const k=Math.min(per,H.n-i);for(let j=0;j<k;j++)z.getPoint(op+j*R);yield {u8:LP.HEAPU8.slice(op,op+k*R),n:k};onBytes(H.size*(i+k)/H.n);}}
+    finally{LP._free(op);}}
+  finally{z.delete();LP._free(fp);}
+}
+function lasPieceHeader(H,P,vlrBytes,nVlr){
+  const h=new Uint8Array(H.hdrSize+vlrBytes.length);h.set(H.hdr);h.set(vlrBytes,H.hdrSize);const d=new DataView(h.buffer);
+  h[104]=H.pdrf;d.setUint32(96,h.length,true);d.setUint32(100,nVlr,true);
+  h.fill(0,58,90);const sw='CSTP CAD Viewer split';for(let i=0;i<sw.length;i++)h[58+i]=sw.charCodeAt(i);
+  const legacy=H.vMin<4||(H.pdrf<6&&P.n<2**32);
+  d.setUint32(107,legacy?P.n:0,true);for(let i=0;i<5;i++)d.setUint32(111+4*i,legacy?P.ret[i+1]:0,true);
+  [[179,P.max[0]],[187,P.min[0]],[195,P.max[1]],[203,P.min[1]],[211,P.max[2]],[219,P.min[2]]].forEach(([o,v])=>d.setFloat64(o,v,true));
+  if(H.vMin>=4&&H.hdrSize>=375){d.setBigUint64(227,0n,true);d.setBigUint64(235,P.evlr?BigInt(h.length+P.n*H.recLen):0n,true);d.setUint32(243,P.evlr,true);
+    d.setBigUint64(247,BigInt(P.n),true);for(let i=0;i<15;i++)d.setBigUint64(255+8*i,BigInt(P.ret[i+1]),true);}
+  return h;
+}
+const LAZS={H:null,run:null,pieces:[]};
+const lazKeep=v=>!/^(laszip encoded|copc)$/.test(v.user)&&!(v.user==='LAStools'&&v.rid===10);
+function lazPlan(){
+  const H=LAZS.H,mode=$('lazMode').value;if(!H)return null;
+  const dx=H.max[0]-H.min[0],dy=H.max[1]-H.min[1];
+  if(mode==='size'){const t=parseFloat($('lazTile').value);if(!(t>0))return {err:'enter a tile size'};
+    const x0=Math.floor(H.min[0]/t)*t,y0=Math.floor(H.min[1]/t)*t,nx=Math.max(1,Math.floor((H.max[0]-x0)/t)+1),ny=Math.max(1,Math.floor((H.max[1]-y0)/t)+1);
+    return {mode,t,x0,y0,nx,ny,pieces:nx*ny};}
+  if(mode==='grid'){const nx=Math.max(1,parseInt($('lazNx').value)||1),ny=Math.max(1,parseInt($('lazNy').value)||1);
+    return {mode,nx,ny,cw:dx/nx||1,ch:dy/ny||1,pieces:nx*ny};}
+  const per=Math.max(1,parseInt($('lazPer').value)||1),thin=Math.max(1,parseInt($('lazThin').value)||1);
+  return {mode,per,pieces:Math.max(1,Math.ceil(Math.ceil(H.n/thin)/per))};
+}
+const lazFmtN=v=>(+v.toFixed(3)).toString().replace('.','p').replace('-','m');
+const lazMB=b=>b>=1e9?(b/1e9).toFixed(2)+' GB':(b/1e6).toFixed(1)+' MB';
+function lazEstimate(){
+  const H=LAZS.H,pl=lazPlan();$('lazOptSize').style.display=$('lazMode').value==='size'?'':'none';
+  $('lazOptGrid').style.display=$('lazMode').value==='grid'?'grid':'none';$('lazOptCount').style.display=$('lazMode').value==='count'?'':'none';
+  $('lazRunBtn').disabled=!H||!pl||!!pl.err||!!LAZS.run;
+  if(!H){$('lazEst').textContent='';return;}
+  if(pl.err){$('lazEst').textContent=pl.err;return;}
+  const thin=Math.max(1,parseInt($('lazThin').value)||1),kept=Math.ceil(H.n/thin);
+  const max=pl.mode==='count'?Math.min(kept,pl.per):null;
+  $('lazEst').innerHTML=`≈ <b>${pl.pieces.toLocaleString()}</b> piece${pl.pieces>1?'s':''}${pl.mode!=='count'?' at most (empty tiles are skipped)':''}, ${kept.toLocaleString()} points kept`+
+    `, ≈ ${lazMB(kept*H.recLen/(pl.mode==='count'?pl.pieces:Math.max(1,pl.pieces)))} of LAS each${max?'':' on average'}`+
+    (pl.pieces>5000?' — <b style="color:var(--gold)">too many pieces, use bigger tiles</b>':'');
+  if(pl.pieces>5000)$('lazRunBtn').disabled=true;
+}
+async function lazPick(file){
+  LAZS.H=null;LAZS.pieces=[];lazTable();$('lazDlAllBtn').disabled=true;$('lazStatus').textContent='';$('lazBar').style.width='0';
+  $('lazInfo').textContent='reading header…';
+  try{const H=await lasOpen(file);LAZS.H=H;
+    const dx=H.max[0]-H.min[0],dy=H.max[1]-H.min[1],f=v=>v.toLocaleString(undefined,{maximumFractionDigits:2});
+    $('lazInfo').innerHTML=`<b>${soEsc(H.name)}</b> — ${lazMB(H.size)}, ${H.laz?'LAZ':'LAS'} ${H.vMaj}.${H.vMin}, point format ${H.pdrf} (${H.recLen} B/pt)<br>`+
+      `<b>${H.n.toLocaleString()}</b> points · E ${f(H.min[0])} – ${f(H.max[0])} · N ${f(H.min[1])} – ${f(H.max[1])} · Z ${f(H.min[2])} – ${f(H.max[2])}<br>`+
+      `extent ${f(dx)} × ${f(dy)}${H.crs?' · CRS: '+soEsc(H.crs):''}${H.laz?(H.chunks?` · ${H.chunks.length.toLocaleString()} chunks (streamed)`:` · <span style="color:var(--gold)">no chunk table (${soEsc(H.ctErr||'')}) — whole file decoded at once</span>`):''}`;
+    // default tile: a round size giving about 5 M points per tile
+    const want=Math.max(1,H.n/5e6),raw=Math.sqrt(dx*dy/want)||1,p=10**Math.floor(Math.log10(raw));
+    $('lazTile').value=[1,2,2.5,5,10].map(m=>m*p).reduce((a,b)=>Math.abs(b-raw)<Math.abs(a-raw)?b:a);
+  }catch(e){$('lazInfo').innerHTML=`<span style="color:var(--gold)">✖ ${soEsc(e.message||String(e))}</span>`;}
+  lazEstimate();
+}
+function lazTable(){
+  const P=LAZS.pieces;
+  $('lazTable').innerHTML=!P.length?'':`<tr><th style="text-align:left">Piece</th><th style="text-align:right">Points</th><th style="text-align:right">Size</th><th></th></tr>`+
+    P.map((p,i)=>`<tr style="border-top:1px solid var(--rule)"><td style="word-break:break-all">${soEsc(p.name)}</td><td style="text-align:right">${p.n.toLocaleString()}</td><td style="text-align:right">${lazMB(p.bytes)}</td>`+
+      `<td style="text-align:right">${p.blob?`<a href="#" data-lazdl="${i}" style="color:var(--accent)">⬇</a>`:'📁'}</td></tr>`).join('');
+}
+$('lazTable').onclick=e=>{const a=e.target.closest('[data-lazdl]');if(!a)return;e.preventDefault();const p=LAZS.pieces[+a.dataset.lazdl];if(p&&p.blob)downloadBlob(p.blob,p.name);};
+async function lazRun(){
+  const H=LAZS.H,pl=lazPlan();if(!H||!pl||pl.err)return;
+  const thin=Math.max(1,parseInt($('lazThin').value)||1),R=H.recLen,base=H.name.replace(/\.(las|laz)$/i,'').replace(/[^\w.\-]+/g,'_');
+  let dir=null;
+  if($('lazToFolder').checked&&window.showDirectoryPicker){
+    try{dir=await showDirectoryPicker({mode:'readwrite',id:'cstp-laz-split'});}catch(e){if(e.name==='AbortError'){$('lazStatus').textContent='cancelled';return;}dir=null;}}
+  const keptV=H.vlrs.filter(lazKeep),vlrBytes=new Uint8Array(keptV.reduce((s,v)=>s+v.bytes.length,0));{let o=0;keptV.forEach(v=>{vlrBytes.set(v.bytes,o);o+=v.bytes.length;});}
+  const keptE=H.vMin>=4?H.evlrs.filter(lazKeep):[],evlrBytes=new Blob(keptE.map(v=>v.bytes));
+  const hdrLen=H.hdrSize+vlrBytes.length,cap=Math.max(1,Math.floor(Math.min(4<<20,Math.max(64<<10,(256<<20)/pl.pieces))/R))*R;
+  const run=LAZS.run={cancel:false},pieces=new Map(),t0=performance.now();
+  LAZS.pieces=[];lazTable();$('lazRunBtn').disabled=true;$('lazCancelBtn').disabled=false;$('lazDlAllBtn').disabled=true;
+  const fx=H.scale[0],ox=H.offset[0],fy=H.scale[1],oy=H.offset[1],fz=H.scale[2],oz=H.offset[2],rmask=H.pdrf>=6?15:7;
+  const piece=async(key,name)=>{let p=pieces.get(key);if(p)return p;
+    p={name,n:0,ret:new Float64Array(16),min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity],buf:new Uint8Array(cap),len:0,parts:[],evlr:keptE.length};
+    if(dir){p.fh=await dir.getFileHandle(name,{create:true});p.w=await p.fh.createWritable();await p.w.write(new Uint8Array(hdrLen));}
+    pieces.set(key,p);return p;};
+  const flush=async p=>{if(!p.len)return;const b=p.buf.slice(0,p.len);p.len=0;if(p.w)await p.w.write(b);else p.parts.push(new Blob([b]));};
+  let gi=0,done=0;const status=t=>{$('lazStatus').textContent=t;};
+  try{
+    for await(const B of lasBatches(H,b=>{$('lazBar').style.width=(100*b/H.size).toFixed(1)+'%';})){
+      if(run.cancel)throw new Error('cancelled');
+      const u8=B.u8,dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength);
+      for(let i=0;i<B.n;i++,gi++){
+        if(thin>1&&gi%thin)continue;
+        const o=i*R,X=dv.getInt32(o,true)*fx+ox,Y=dv.getInt32(o+4,true)*fy+oy,Z=dv.getInt32(o+8,true)*fz+oz;
+        let key,name;
+        if(pl.mode==='size'){const c=Math.floor((X-pl.x0)/pl.t),r=Math.floor((Y-pl.y0)/pl.t);key=r*1e6+c;
+          if(!pieces.has(key))name=`${base}_E${lazFmtN(pl.x0+c*pl.t)}_N${lazFmtN(pl.y0+r*pl.t)}.las`;}
+        else if(pl.mode==='grid'){const c=Math.min(pl.nx-1,Math.max(0,Math.floor((X-H.min[0])/pl.cw))),r=Math.min(pl.ny-1,Math.max(0,Math.floor((Y-H.min[1])/pl.ch)));key=r*1e6+c;
+          if(!pieces.has(key))name=`${base}_r${String(r+1).padStart(2,'0')}_c${String(c+1).padStart(2,'0')}.las`;}
+        else{key=Math.floor(done/pl.per);if(!pieces.has(key))name=`${base}_part${String(key+1).padStart(3,'0')}.las`;}
+        const p=pieces.get(key)||await piece(key,name);
+        if(p.len+R>cap)await flush(p);
+        p.buf.set(u8.subarray(o,o+R),p.len);p.len+=R;p.n++;done++;p.ret[u8[o+14]&rmask]++;
+        if(X<p.min[0])p.min[0]=X;if(X>p.max[0])p.max[0]=X;if(Y<p.min[1])p.min[1]=Y;if(Y>p.max[1])p.max[1]=Y;if(Z<p.min[2])p.min[2]=Z;if(Z>p.max[2])p.max[2]=Z;
+        if(pl.mode==='count'&&p.n===pl.per){await lazClose(p,H,vlrBytes,keptV.length,evlrBytes);LAZS.pieces.push(p);}
+      }
+      status(`${done.toLocaleString()} points → ${pieces.size} piece${pieces.size>1?'s':''} · ${((performance.now()-t0)/1000).toFixed(0)} s`);
+    }
+    for(const p of pieces.values())if(!p.closed){await lazClose(p,H,vlrBytes,keptV.length,evlrBytes);LAZS.pieces.push(p);}
+    LAZS.pieces.sort((a,b)=>a.name<b.name?-1:1);
+    $('lazBar').style.width='100%';
+    status(`✔ ${done.toLocaleString()} points written to ${LAZS.pieces.length} piece${LAZS.pieces.length>1?'s':''} in ${((performance.now()-t0)/1000).toFixed(1)} s${dir?` — saved in the folder “${dir.name}”`:''}`);
+    hud(`✂ split ${H.name} into ${LAZS.pieces.length} pieces`);
+  }catch(e){
+    for(const p of pieces.values())if(p.w&&!p.closed)try{await p.w.abort();}catch(_){}
+    if(e.message!=='cancelled')console.error(e);
+    status(e.message==='cancelled'?'■ cancelled — unfinished pieces were discarded':`✖ ${e.message||e}`);LAZS.pieces=[];
+  }finally{LAZS.run=null;$('lazCancelBtn').disabled=true;$('lazDlAllBtn').disabled=!LAZS.pieces.some(p=>p.blob);lazTable();lazEstimate();}
+}
+async function lazClose(p,H,vlrBytes,nVlr,evlrBytes){
+  await (async()=>{if(!p.len)return;const b=p.buf.slice(0,p.len);p.len=0;if(p.w)await p.w.write(b);else p.parts.push(new Blob([b]));})();
+  const h=lasPieceHeader(H,p,vlrBytes,nVlr);p.bytes=h.length+p.n*H.recLen+(p.evlr?evlrBytes.size:0);
+  if(p.w){if(p.evlr)await p.w.write(evlrBytes);await p.w.write({type:'write',position:0,data:h});await p.w.close();}
+  else p.blob=new Blob([h,...p.parts,...(p.evlr?[evlrBytes]:[])],{type:'application/octet-stream'});
+  p.buf=p.parts=null;p.closed=true;
+}
+$('lazSplitBtn').onclick=()=>{const p=$('lazPanel');p.classList.toggle('show');$('lazSplitBtn').classList.toggle('on',p.classList.contains('show'));
+  if(!window.showDirectoryPicker){$('lazToFolder').checked=false;$('lazToFolder').disabled=true;$('lazToFolder').parentElement.title='This browser cannot write into a folder — pieces come out as downloads (Chrome / Edge can)';}lazEstimate();};
+$('lazCloseBtn').onclick=()=>{$('lazPanel').classList.remove('show');$('lazSplitBtn').classList.remove('on');};
+$('lazInput').onchange=()=>{const f=$('lazInput').files[0];if(f)lazPick(f);};
+['lazMode','lazTile','lazNx','lazNy','lazPer','lazThin'].forEach(id=>$(id).addEventListener('input',lazEstimate));
+$('lazRunBtn').onclick=()=>{if(!LAZS.run)lazRun();};
+$('lazCancelBtn').onclick=()=>{if(LAZS.run)LAZS.run.cancel=true;};
+$('lazDlAllBtn').onclick=async()=>{for(const p of LAZS.pieces)if(p.blob){downloadBlob(p.blob,p.name);await new Promise(r=>setTimeout(r,400));}};
 // A dark halo behind every label keeps it readable where two layers' geometry (or two
 // networks' manholes sitting at the same physical intersection) overlap — plain fillText
 // alone goes illegible the instant a label lands on top of another color/line.
@@ -5535,7 +5813,7 @@ function resetPanels(){
   });
   hud('panels reset to their default positions');
 }
-[['layerPanel'],['curvePanel'],['cutPanel'],['pipeLabelPanel'],['surfaceDisplayPanel'],['cmpPanel'],['geomLabelPanel'],['geomTablePanel'],['elevSpotsPanel'],['slopePanel'],['measurePanel'],['staOffPanel'],['profilePanel'],
+[['layerPanel'],['curvePanel'],['cutPanel'],['pipeLabelPanel'],['surfaceDisplayPanel'],['cmpPanel'],['lazPanel'],['geomLabelPanel'],['geomTablePanel'],['elevSpotsPanel'],['slopePanel'],['measurePanel'],['staOffPanel'],['profilePanel'],
  ['view3dBox','⟲ 3D View'],['rainBox','🌧 Rain & Drainage'],['snapBox','🧲 Snap'],['legend','Legend',{collapsed:true}]]
   .forEach(([id,title,opt])=>makeFloating($(id),title||'',opt));
 $('resetPanelsBtn').onclick=resetPanels;
@@ -5654,7 +5932,7 @@ window.addEventListener('keydown',e=>{
 
 
 /* ---------- version badge — CHANGED ON EVERY PUSH (new animal + name + build+1; see CLAUDE.md), mirroring FBK-Checker's own fruit badge ---------- */
-const VERSION={animal:'🦈',name:'SHARK',build:48};
+const VERSION={animal:'🦀',name:'CRAB',build:49};
 function rotateAnimal(){const b=$('animalBadge');b.style.transform='rotate(360deg)';setTimeout(()=>{b.style.transform='rotate(0deg)';},200);}
 function showVersion(){const b=$('animalBadge');b.textContent=`${VERSION.animal} ${VERSION.name} · b${VERSION.build}`;
   b.title=`Build ${VERSION.build} · ${VERSION.name} — if this matches what Claude pushed, you're on the latest (no cache)`;}
