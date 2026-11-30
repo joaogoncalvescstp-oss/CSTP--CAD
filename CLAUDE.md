@@ -51,6 +51,7 @@ The badge renders as `<emoji> <NAME> · b<build>`.
 | 47 | 🐳 WHALE | 🚰 pipes at true size from the XML diameter: long-short dash CL, thin dashed inner walls, heavier solid outer walls (file thickness or D/12+1"), trimmed at structure walls |
 | 48 | 🦈 SHARK | 🆚 Compare Surfaces: base vs compare TIN on a common grid, fit diagnostics (bias / σ / RMSE / NMAD / % in tolerance / cut-fill / best shift + tilt / vertex check) + ΔZ color map in 2D and 3D, CSV |
 | 49 | 🦀 CRAB | ✂ Split LAS/LAZ: stream a point cloud (laz-perf chunk decoding) into grid tiles / N × M cells / every N points, optional thinning, written as .las to a folder or downloads |
+| 50 | 🦞 LOBSTER | 🪧 Sign Rotation: TSGN points rotated to face drivers from CL linework (two-way right side, divided CL pairs, OSM / manual one-way), symbol or uploaded icon preview, outlier flags + ✋ fix mode, writes TSGN <rot>, PNEZD CSV / LandXML; ↥ PNEZD point import |
 
 ## Workflow
 

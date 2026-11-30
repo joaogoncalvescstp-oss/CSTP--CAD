@@ -129,6 +129,7 @@ label.btn.file:focus-within{outline:2px solid var(--focus);outline-offset:1px}
   <label class="btn file menuitem" title="Import a DXF drawing — LINE, ARC, CIRCLE, ELLIPSE, SPLINE, (LW)POLYLINE with arc bulges, POINT, 3DFACE, TEXT / MTEXT, HATCH and block INSERTs each become part of their own DXF layer, shown/hidden/locked from the Layers panel.">↥ Import DXF<input type="file" id="dxfInput" accept=".dxf"></label>
   <label class="btn file menuitem" title="Import LandXML — a TIN surface (Pnts/Faces), CgPoints (COGO/survey points), Civil3D pipe networks (Structs/Pipes: manholes, catch basins, storm/sanitary pipes), and horizontal Alignments (CoordGeom Line/Curve/Spiral) are all read from the same file, each landing on its own toggleable layer. Use ⛰ Elevation to read a TIN's Z, or 📍 Label Points to label an alignment's PC/PT/MID.">↥ Import LandXML (TIN / Pipes / Alignments)<input type="file" id="landxmlInput" accept=".xml,.landxml"></label>
   <label class="btn file menuitem" title="Import an AutoCAD DWG (R13 through 2018+ formats). It's converted to DXF right in the browser by LibreDWG (WebAssembly, ~9 MB, downloaded once from cdn.jsdelivr.net the first time you open a DWG, then cached) and loaded exactly like ↥ Import DXF — lines, arcs, polylines, circles, splines, text, hatches and blocks on their own layers. Civil 3D objects (surfaces, COGO points, alignments, pipe networks) are not plain DWG geometry — export those as LandXML.">↥ Import DWG<input type="file" id="dwgInput" accept=".dwg"></label>
+  <label class="btn file menuitem" title="Import survey points from a comma / space / tab delimited text file: Point, Northing, Easting, Elevation, Description (PNEZD). If a drawing is already loaded and the columns look swapped (PENZD), the order that lands on the drawing is used.">↥ Import points CSV / TXT (PNEZD)<input type="file" id="csvPtsInput" accept=".csv,.txt,.pnezd"></label>
 </div>
 
   <div class="bar">
@@ -183,6 +184,7 @@ label.btn.file:focus-within{outline:2px solid var(--focus);outline-offset:1px}
     <div class="rg" data-name="Labels" role="group" aria-labelledby="rgLabels"><div class="rgh" id="rgLabels">Labels</div>
       <button class="btn" id="geomLabelsBtn" data-need="an alignment (LandXML)" disabled title="Label key geometry points — horizontal (PC/PT/PI/MID/CC/PCC/PRC), spiral (TS/SC/CS/ST/SPI/SS), vertical/profile (PVC/PVT/PVI/PVCC/PVRC/Hi/Lo), reference (POB/POE/EQN), and custom stations (POT/POC/POS). Pick a reference alignment for stationing, then one or more alignments/lines to label (needs a LandXML file with an Alignment)">📍 Label Points</button>
       <button class="btn" id="staOffBtn" data-need="an alignment (LandXML)" disabled title="🎯 Station / Offset — 1) click an alignment on the map (or pick it in the panel), 2) click any object (snaps to endpoints / intersections / midpoints / nearest, manholes, points) to label its station and offset (LT/RT) along that alignment. Stays armed for more picks; Esc goes back to picking an alignment, Esc again stops — 2D plan">🎯 Sta / Offset</button>
+      <button class="btn" id="signBtn" title="🪧 Sign Rotation — every TSGN-coded survey point gets a rotation so its sign symbol faces the drivers who read it (rotation 0 = facing traffic traveling south). Uses the CL linework (CL alignments, *CL-coded points, CL layers) for the road direction, sign on the driver's right for two-way roads, medians and one-way roads (OpenStreetMap or set per CL). Shows each sign as its symbol (or your own uploaded icon) with a travel arrow, flags outliers (far from CL, on the CL, at intersections), ✋ Fix mode to flip / drag them, then writes TSGN <rotation> into the codes and exports PNEZD CSV / LandXML">🪧 Sign Rotation</button>
       <button class="btn" id="pipeLabelsBtn" title="Choose which manhole/pipe fields show as on-canvas labels">🏷 Pipe Labels</button>
       <button class="btn" id="declutterBtn" title="✂ Declutter — click a cut-sheet stake or a 📍 point label on the map to remove it (Esc stops); restore from the Cut Sheet / Label Points panels">✂ Declutter</button>
     </div>
@@ -368,6 +370,53 @@ label.btn.file:focus-within{outline:2px solid var(--focus);outline-offset:1px}
       <div style="height:6px;background:var(--panel2);border-radius:3px;overflow:hidden;margin-bottom:4px"><div id="lazBar" style="height:100%;width:0;background:var(--accent);transition:width .15s"></div></div>
       <div id="lazStatus" class="note" style="margin-bottom:6px"></div>
       <div style="overflow:auto;max-height:min(34vh,300px)"><table id="lazTable" style="width:100%;border-collapse:collapse;font-size:11px"></table></div>
+    </div>
+    <div class="panel" id="signPanel" style="width:420px;left:auto;right:12px;z-index:2">
+      <h4><span>🪧 Sign Rotation (TSGN)</span><button id="signCloseBtn" title="Close">✕</button></h4>
+      <details class="help"><summary>ℹ How this works</summary><p class="note">Every point whose code starts with a <b>sign code</b> (TSGN) gets a rotation so the sign faces the drivers who read it. <b>Rotation 0</b> is your block's default pose — facing traffic traveling <b>south</b> (change below if your block differs). The road comes from <b>CL linework</b>: alignments named CL, survey points coded <b>*CL</b> (strung in point-number order, broken at big gaps) and DXF lines on CL layers. <b>Two-way</b>: the sign serves the driver who has it on their <b>right</b>. <b>Divided</b>: two CLs running parallel (one per carriageway, median between, up to the pair spacing) are each one-way with the median on the driver's left — a sign serves its nearest carriageway, so median signs face that carriageway's drivers. <b>One-way</b>: always the line's direction (or reversed). <b>Auto</b> uses OpenStreetMap one-way / dual-carriageway data when the job is in Ramsey County feet, then divided-pair detection, else two-way — set any CL by hand in the list. Orange rings = <b>outliers to check</b> (far from a CL, right on a CL, at an intersection where it may face the cross street, or an existing rotation that disagrees). The blue arrow shows the traffic the sign faces. <b>✋ Fix mode</b>: click a sign, then drag from it toward where its drivers come FROM, or Flip / ±90° / use the cross street. <b>✔ Apply</b> writes <code>TSGN &lt;rotation&gt;</code> into the codes (template below) and ⬇ exports PNEZD CSV or LandXML for Civil 3D description keys.</p></details>
+      <div id="signSummary" class="note" style="margin-bottom:6px"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:6px">
+        <div><label style="display:block;font-size:11px;color:var(--mut);margin:0 0 2px">Sign code(s)</label><input type="text" id="signCodes" value="TSGN" title="Comma-separated, * = wildcard (e.g. TSGN, SIGN*)" style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--rule);border-radius:5px;padding:4px"></div>
+        <div><label style="display:block;font-size:11px;color:var(--mut);margin:0 0 2px">CL code / layer</label><input type="text" id="signClCodes" value="*CL" title="Points coded like this (CL, RDCL, CL1…) are strung into centerlines; DXF layers matching it (or containing CL) count too; alignments named CL are always used" style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--rule);border-radius:5px;padding:4px"></div>
+        <div><label style="display:block;font-size:11px;color:var(--mut);margin:0 0 2px">Code template</label><input type="text" id="signTpl" value="{code} {rot} {rest}" title="{code} = TSGN, {rot} = rotation, {rest} = the rest of the description (e.g. STOP)" style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--rule);border-radius:5px;padding:4px"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1.3fr 1fr .6fr;gap:6px;margin-bottom:6px">
+        <div><label style="display:block;font-size:11px;color:var(--mut);margin:0 0 2px">Angle measured</label><select id="signConv" style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--rule);border-radius:5px;padding:4px"><option value="ccw">CCW (AutoCAD default)</option><option value="cw">CW (clockwise)</option></select></div>
+        <div><label style="display:block;font-size:11px;color:var(--mut);margin:0 0 2px">Rotation 0 faces traffic going</label><select id="signZero" style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--rule);border-radius:5px;padding:4px"><option value="S">South ↓</option><option value="N">North ↑</option><option value="E">East →</option><option value="W">West ←</option></select></div>
+        <div><label style="display:block;font-size:11px;color:var(--mut);margin:0 0 2px">Decimals</label><input type="number" id="signDec" min="0" max="4" step="1" value="1" style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--rule);border-radius:5px;padding:4px"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:6px">
+        <div><label style="display:block;font-size:11px;color:var(--mut);margin:0 0 2px" title="Signs farther than this from every CL are flagged">Max dist. to CL</label><input type="number" id="signMaxDist" min="0" step="any" value="150" style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--rule);border-radius:5px;padding:4px"></div>
+        <div><label style="display:block;font-size:11px;color:var(--mut);margin:0 0 2px" title="Two CL lines running parallel at most this far apart are the two carriageways of a divided road (median between them): each is one-way, traffic keeps the median on its left. 0 = off">Divided pair ≤</label><input type="number" id="signPair" min="0" step="any" value="100" style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--rule);border-radius:5px;padding:4px"></div>
+        <div><label style="display:block;font-size:11px;color:var(--mut);margin:0 0 2px" title="*CL points farther apart than this start a new line">CL point gap</label><input type="number" id="signGap" min="0" step="any" value="300" style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--rule);border-radius:5px;padding:4px"></div>
+      </div>
+      <details style="margin-bottom:6px"><summary style="cursor:pointer;font-size:11px;color:var(--accent)">CL lines &amp; road type</summary><div id="signLines" style="font-size:11px;max-height:140px;overflow:auto;margin-top:4px"></div></details>
+      <div style="display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-bottom:6px;font-size:11px">
+        <label class="btn file" style="padding:3px 8px" title="Upload your sign symbol (PNG / SVG / JPG) drawn the way it looks at rotation 0 — it's shown at every sign, rotated, so you can see the result">↥ Upload icon<input type="file" id="signIconInput" accept="image/*,.svg"></label>
+        <span id="signIconName" class="note">built-in symbol</span><button class="btn" id="signIconClear" hidden style="padding:2px 6px">✕</button>
+        <label style="display:flex;align-items:center;gap:4px">size <input type="range" id="signSize" min="12" max="80" value="28" style="width:70px"></label>
+        <label style="display:flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" id="signArrows" checked> ➜ travel arrows</label>
+        <label style="display:flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" id="signShow" checked> show</label>
+      </div>
+      <div style="display:flex;gap:6px;margin-bottom:6px">
+        <button class="btn" id="signFixBtn" style="flex:1.2">✋ Fix mode</button>
+        <button class="btn" id="signRerunBtn" style="flex:1" title="Recompute every sign from the CL linework and clear the hand fixes">↻ Re-run auto</button>
+      </div>
+      <div id="signSelBox" style="font-size:11px;margin-bottom:4px"></div>
+      <div style="display:flex;gap:4px;margin-bottom:6px;flex-wrap:wrap">
+        <button class="btn" id="signFlipBtn" style="padding:3px 7px" title="Turn 180°">⟲ Flip 180°</button>
+        <button class="btn" id="signL90Btn" style="padding:3px 7px">↺ +90°</button>
+        <button class="btn" id="signR90Btn" style="padding:3px 7px">↻ −90°</button>
+        <button class="btn" id="signAltBtn" style="padding:3px 7px" title="Face the traffic on the other (crossing) street">↔ Cross street</button>
+        <button class="btn" id="signOkBtn" style="padding:3px 7px" title="Mark this one as checked (keeps its rotation, clears the flag)">✔ OK</button>
+        <button class="btn" id="signResetBtn" style="padding:3px 7px" title="Back to the automatic rotation">↺ Auto</button>
+      </div>
+      <div style="display:flex;gap:6px;margin-bottom:6px">
+        <button class="btn gold" id="signApplyBtn" style="flex:1.4" disabled title="Write the rotation into each sign point's code using the template">✔ Apply to codes</button>
+        <button class="btn" id="signCsvBtn" style="flex:1" disabled title="All points as P,N,E,Z,D with the new sign codes">⬇ CSV</button>
+        <button class="btn" id="signXmlBtn" style="flex:1" disabled title="All points as LandXML CgPoints with the new sign codes">⬇ LandXML</button>
+      </div>
+      <div style="overflow:auto;max-height:min(30vh,260px)"><table id="signTable" style="width:100%;border-collapse:collapse;font-size:11px"></table></div>
     </div>
     <div class="panel" id="geomLabelPanel">
       <h4><span>Label Geometry Points</span><button id="geomLabelCloseBtn" title="Close">✕</button></h4>
@@ -756,10 +805,10 @@ async function fetchStreetNames(force){
   if(!data){STREETS.err=`couldn't reach the GIS street service (${lastErr})`;hud('🏷 '+STREETS.err);updateStreetUI();return;}
   STREETS.key=key;
   STREETS.list=(data.elements||[]).filter(el=>el.type==='way'&&el.tags&&el.tags.name&&el.geometry&&el.geometry.length>1)
-    .map(el=>({name:el.tags.name,kind:el.tags.highway,pts:el.geometry.map(g=>{const[E,N]=llToSurvey(g.lat,g.lon);return{E,N};})}));
+    .map(el=>({name:el.tags.name,kind:el.tags.highway,oneway:/^(yes|1|true)$/.test(el.tags.oneway||'')||(el.tags.junction==='roundabout'&&el.tags.oneway!=='no')?1:el.tags.oneway==='-1'?-1:0,pts:el.geometry.map(g=>{const[E,N]=llToSurvey(g.lat,g.lon);return{E,N};})}));
   const names=new Set(STREETS.list.map(s=>s.name));
   hud(`🏷 ${names.size} street name(s) from GIS (OpenStreetMap via ${STREETS.src})`);
-  updateStreetUI();draw();
+  updateStreetUI();if($('signPanel').classList.contains('show'))signRefresh();else draw();
 }
 let streetFetchTimer=null;
 function scheduleStreetFetch(){clearTimeout(streetFetchTimer);streetFetchTimer=setTimeout(()=>fetchStreetNames(false),300);}
@@ -1592,6 +1641,208 @@ $('lazInput').onchange=()=>{const f=$('lazInput').files[0];if(f)lazPick(f);};
 $('lazRunBtn').onclick=()=>{if(!LAZS.run)lazRun();};
 $('lazCancelBtn').onclick=()=>{if(LAZS.run)LAZS.run.cancel=true;};
 $('lazDlAllBtn').onclick=async()=>{for(const p of LAZS.pieces)if(p.blob){downloadBlob(p.blob,p.name);await new Promise(r=>setTimeout(r,400));}};
+/* ---------- 🪧 Sign Rotation: auto-rotate TSGN<ROTATION> points to face the drivers ----------
+   Every survey point whose code starts with a sign code (default TSGN) gets a rotation so its
+   symbol faces the traffic that reads it. Rotation 0 = the symbol's default pose (faces traffic
+   traveling SOUTH unless changed). The road is found from CL linework: "CL" alignments, CL-coded
+   survey points (*CL, strung in point-number order) and DXF lines on CL layers. Travel direction:
+     two-way road   → the driver who has the sign on their RIGHT (US right-hand traffic)
+     divided road   → two parallel CLs (one per carriageway, median between): each is one-way with
+                      the median on the driver's left; a sign serves its nearest carriageway
+                      (median signs on that driver's left, outside signs on the right)
+     one-way road   → the CL's own direction (or reversed)
+   "Auto" per CL uses OpenStreetMap's oneway tags (dual carriageways are two one-way ways) when
+   the job is in Ramsey County feet, else two-way. Signs far from a CL, right on a CL, or at an
+   intersection (another CL about as close, crossing) are flagged as outliers to check; ✋ Fix mode
+   lets you click a sign and drag toward where its drivers come from, or flip / rotate it. The
+   result is written back into the code with a template (default "{code} {rot} {rest}" → TSGN 90)
+   and exported as PNEZD CSV or LandXML for Civil 3D description keys. */
+const SIGN={codes:'TSGN',clCodes:'*CL',conv:'ccw',zero:'S',dec:1,tpl:'{code} {rot} {rest}',maxDist:150,pair:100,gap:300,
+  size:28,icon:null,iconName:'',arrows:true,fix:false,sel:null,hover:null,lines:[],modes:{},show:true,applied:0};
+const SIGN_ZERO={S:270,N:90,E:0,W:180};
+const signNorm=a=>((a%360)+360)%360;
+const globRe=s=>s.split(/[,;]+/).map(t=>t.trim()).filter(Boolean).map(t=>t.replace(/[.+?^${}()|[\]\\]/g,'\\$&').replace(/\*/g,'\\S*'));
+function signCodeRe(){const g=globRe(SIGN.codes);return g.length?new RegExp('^\\s*('+g.join('|')+')(?=$|[\\s\\d+\\-.])\\s*(?:([-+]?\\d+(?:\\.\\d+)?)(?=\\s|$))?\\s*(.*)$','i'):null;}
+function signParse(code,re){const m=re&&re.exec(code||'');return m?{code:m[1],rot:m[2]!=null?+m[2]:null,rest:(m[3]||'').trim()}:null;}
+// CL linework as polylines {key,name,src,pts:[{E,N}]}, direction = stationing / point order / drawing order
+function signCLLines(){
+  const out=[],clG=globRe(SIGN.clCodes),clRe=clG.length?new RegExp('^('+clG.join('|')+')(\\d*)$','i'):null;
+  clAlignments().filter(a=>CL_NAME_RE.test(a.name)||!ALIGNMENTS.some(b=>CL_NAME_RE.test(b.name))).forEach(a=>{
+    const el=a.elements;if(!el.length)return;const s0=el[0].staStart,s1=el[el.length-1].staStart+el[el.length-1].length,n=Math.max(2,Math.min(4000,Math.ceil((s1-s0)/5)+1)),pts=[];
+    for(let i=0;i<n;i++){const P=stationToPoint(a,s0+(s1-s0)*i/(n-1));if(P&&isFinite(P.E))pts.push({E:P.E,N:P.N});}
+    if(pts.length>1)out.push({key:'al:'+a.name,name:a.name,src:'alignment',pts});});
+  if(clRe){const groups={};
+    POINTS.forEach(p=>{const t=String(p.code||'').trim().split(/\s+/),m=clRe.exec(t[0]||'');if(!m)return;const k=t[0].toUpperCase()+(t[1]&&/^\d+$/.test(t[1])?' '+t[1]:'');(groups[k]=groups[k]||[]).push(p);});
+    Object.entries(groups).forEach(([k,ps])=>{ps.sort((a,b)=>(parseFloat(a.id)||0)-(parseFloat(b.id)||0));let run=[],part=1;
+      const push=()=>{if(run.length>1)out.push({key:'pt:'+k+'#'+part,name:`${k} pts ${run[0].id}–${run[run.length-1].id}`,src:'points',pts:run.map(p=>({E:p.E,N:p.N}))});part++;run=[];};
+      ps.forEach(p=>{const q=run[run.length-1];if(q&&Math.hypot(p.E-q.E,p.N-q.N)>SIGN.gap)push();run.push(p);});push();});}
+  const lyRe=clG.length?new RegExp('^('+clG.join('|')+')$','i'):null,alLayers=new Set(ALIGNMENTS.map(a=>a.layer));
+  ENTITIES.forEach((e,i)=>{if(alLayers.has(e.layer))return;if(!(e.type==='line'||e.type==='poly')||!e.pts||e.pts.length<2)return;if(LAYERS[e.layer]&&LAYERS[e.layer].visible===false)return;
+    if(!(CL_NAME_RE.test(e.layer)||(lyRe&&lyRe.test(e.layer))))return;out.push({key:'dx:'+i,name:`${e.layer} (DXF #${i})`,src:'DXF',pts:e.pts.map(p=>({E:p.E,N:p.N}))});});
+  return out;
+}
+// nearest point on a polyline: {d,E,N,tx,ty (unit dir),cross (>0 = left of dir)}
+function signNear(pts,E,N){let b=null;
+  for(let i=1;i<pts.length;i++){const a=pts[i-1],c=pts[i],dx=c.E-a.E,dy=c.N-a.N,L2=dx*dx+dy*dy;if(!L2)continue;
+    const t=Math.max(0,Math.min(1,((E-a.E)*dx+(N-a.N)*dy)/L2)),x=a.E+t*dx,y=a.N+t*dy,d=Math.hypot(E-x,N-y);
+    if(!b||d<b.d){const L=Math.sqrt(L2);b={d,E:x,N:y,tx:dx/L,ty:dy/L,cross:dx*(N-a.N)-dy*(E-a.E)};}}
+  return b;}
+// OSM one-way ways near a spot, parallel to (tx,ty): [{d,dir:[x,y]}]
+function signOsmOneway(E,N,tx,ty){const res=[];let twoWay=false;
+  (STREETS.list||[]).forEach(s=>{const r=signNear(s.pts,E,N);if(!r||r.d>120||Math.abs(r.tx*tx+r.ty*ty)<0.8)return;
+    if(!s.oneway){twoWay=true;return;}res.push({d:r.d,dir:[r.tx*s.oneway,r.ty*s.oneway],side:r.cross});});
+  return {ways:res,twoWay};}
+function signLineMode(L){return SIGN.modes[L.key]||'auto';}
+const signBase=L=>L.key.split('#')[0];
+// another CL running parallel within SIGN.pair of this one at r → this CL is one carriageway of a
+// divided road: its traffic runs so the other carriageway (the median) is on the driver's LEFT
+function signPairDir(L,r){if(!(SIGN.pair>0))return null;let best=null;
+  SIGN.lines.forEach(B=>{if(signBase(B)===signBase(L))return;const q=signNear(B.pts,r.E,r.N);if(!q||q.d>SIGN.pair||q.d<1||Math.abs(q.tx*r.tx+q.ty*r.ty)<0.9)return;if(!best||q.d<best.d)best={d:q.d,q,B};});
+  if(!best)return null;const left=r.tx*(best.q.N-r.N)-r.ty*(best.q.E-r.E)>0;return {h:left?[r.tx,r.ty]:[-r.tx,-r.ty],other:best.B.name};}
+function signHeadingFrom(L,r,p,mode){
+  const t=[r.tx,r.ty],right=r.cross<0;
+  if(mode==='auto'){const o=signOsmOneway(r.E,r.N,r.tx,r.ty);
+    if(o.ways.length&&!o.twoWay){
+      // nearest one-way carriageway to the SIGN (not to the CL) decides
+      let best=null;(STREETS.list||[]).forEach(s=>{if(!s.oneway)return;const q=signNear(s.pts,p.E,p.N);if(!q||q.d>150||Math.abs(q.tx*r.tx+q.ty*r.ty)<0.8)return;if(!best||q.d<best.d)best={d:q.d,dir:[q.tx*s.oneway,q.ty*s.oneway]};});
+      const dirs=o.ways.map(w=>Math.sign(w.dir[0]*t[0]+w.dir[1]*t[1]));
+      if(best)return {h:best.dir,why:dirs.some(d=>d>0)&&dirs.some(d=>d<0)?'divided (OSM)':'one-way (OSM)'};}
+    const pr=signPairDir(L,r);if(pr)return {h:pr.h,why:`divided — paired with ${pr.other}`};
+    mode='two';}
+  if(mode==='one')return {h:t,why:'one-way →'};
+  if(mode==='oneRev')return {h:[-t[0],-t[1]],why:'one-way ←'};
+  return {h:right?t:[-t[0],-t[1]],why:'two-way'};
+}
+function signCompute(keepManual=true){
+  const re=signCodeRe();SIGN.lines=signCLLines();
+  const signs=[];
+  POINTS.forEach(p=>{const s=signParse(p.code,re);if(!s){delete p.sg;return;}
+    const old=p.sg;p.sg={...s,orig:old&&old.orig!=null?old.orig:p.code,manual:keepManual&&old&&old.manual?old.manual:null,flags:[],line:null};
+    signs.push(p);});
+  signs.forEach(p=>{const g=p.sg;let best=null,second=null;
+    SIGN.lines.forEach(L=>{const r=signNear(L.pts,p.E,p.N);if(!r)return;
+      if(!best||r.d<best.r.d){if(best&&best.L.key.split('#')[0]!==L.key.split('#')[0])second=best;best={L,r};}
+      else if(L.key.split('#')[0]!==best.L.key.split('#')[0]&&(!second||r.d<second.r.d))second={L,r};});
+    if(!best){g.flags.push('no CL line found');g.auto=null;}
+    else{const {h,why}=signHeadingFrom(best.L,best.r,p,signLineMode(best.L));
+      g.auto=signNorm(Math.atan2(h[1],h[0])*180/Math.PI);g.line=best.L.name;g.dist=best.r.d;g.why=why;
+      if(best.r.d>SIGN.maxDist)g.flags.push(`far from CL (${best.r.d.toFixed(0)})`);
+      if(best.r.d<1.5&&g.why==='two-way')g.flags.push('on the CL — side unclear');
+      if(best.r.d<=SIGN.maxDist&&second&&second.r.d<Math.max(best.r.d*1.6,best.r.d+20)&&Math.abs(second.r.tx*best.r.tx+second.r.ty*best.r.ty)<0.5){
+        const {h:h2}=signHeadingFrom(second.L,second.r,p,signLineMode(second.L));g.alt=signNorm(Math.atan2(h2[1],h2[0])*180/Math.PI);g.altLine=second.L.name;
+        g.flags.push(`intersection — may face ${second.L.name}`);}}
+    if(g.manual==null&&g.rot!=null&&g.auto!=null){const was=signHeadingOfRot(g.rot);const dd=Math.abs(((g.auto-was+540)%360)-180);if(dd>30)g.flags.push(`was ${g.rot}° (${dd.toFixed(0)}° off)`);}
+  });
+  SIGN.signs=signs;if(SIGN.sel&&!signs.includes(SIGN.sel))SIGN.sel=null;
+}
+// heading (traffic travel dir, CCW° from east) ↔ the value written in the code
+function signRotOfHeading(h){const ccw=signNorm(h-SIGN_ZERO[SIGN.zero]);return SIGN.conv==='ccw'?ccw:signNorm(-ccw);}
+function signHeadingOfRot(r){const ccw=SIGN.conv==='ccw'?r:-r;return signNorm(ccw+SIGN_ZERO[SIGN.zero]);}
+const signHeading=p=>p.sg.manual!=null?p.sg.manual:p.sg.auto;
+const signRotText=v=>{const s=signNorm(+v.toFixed(SIGN.dec));return (s>=360?0:s).toFixed(SIGN.dec);};
+function signNewCode(p){const g=p.sg,h=signHeading(p);if(h==null)return p.code;
+  return SIGN.tpl.replace('{code}',g.code).replace('{rot}',signRotText(signRotOfHeading(h))).replace('{rest}',g.rest).replace(/\s+/g,' ').trim();}
+function drawSigns(){
+  if(!SIGN.show||!SIGN.signs||!SIGN.signs.length)return;const panel=$('signPanel').classList.contains('show');
+  if(panel)SIGN.lines.forEach(L=>{const m=signLineMode(L);ctx.save();ctx.strokeStyle=m==='one'||m==='oneRev'?'rgba(240,180,60,.7)':m==='div'?'rgba(180,140,255,.6)':'rgba(120,200,255,.45)';ctx.lineWidth=1.4;ctx.setLineDash([8,5]);
+    ctx.beginPath();L.pts.forEach((q,i)=>{const[x,y]=W2S(q.E,q.N);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();ctx.setLineDash([]);
+    if(m==='one'||m==='oneRev'){let acc=0;for(let i=1;i<L.pts.length;i++){const[a,b]=W2S(L.pts[i-1].E,L.pts[i-1].N),[c,d]=W2S(L.pts[i].E,L.pts[i].N),len=Math.hypot(c-a,d-b);acc+=len;if(acc<90)continue;acc=0;
+      let ang=Math.atan2(d-b,c-a);if(m==='oneRev')ang+=Math.PI;ctx.save();ctx.translate((a+c)/2,(b+d)/2);ctx.rotate(ang);ctx.beginPath();ctx.moveTo(-5,-5);ctx.lineTo(3,0);ctx.lineTo(-5,5);ctx.stroke();ctx.restore();}}
+    ctx.restore();});
+  const S=SIGN.size;
+  SIGN.signs.forEach(p=>{const h=signHeading(p),[x,y]=W2S(p.E,p.N);ctx.save();ctx.translate(x,y);
+    const bad=p.sg.flags.length&&p.sg.manual==null,sel=p===SIGN.sel,hov=p===SIGN.hover;
+    if(bad||sel||hov){ctx.beginPath();ctx.arc(0,0,S*0.75,0,Math.PI*2);ctx.fillStyle=sel?'rgba(255,210,74,.25)':bad?'rgba(255,140,60,.22)':'rgba(255,255,255,.12)';ctx.fill();
+      ctx.lineWidth=sel?2:1.4;ctx.strokeStyle=sel?'#ffd24a':bad?'#ff8c3c':'#cfe0ff';ctx.stroke();}
+    if(h==null){ctx.fillStyle='#ff6b6b';ctx.font='700 13px ui-monospace,monospace';ctx.fillText('?',-4,5);ctx.restore();return;}
+    const hr=h*Math.PI/180;
+    if(SIGN.arrows){const ux=Math.cos(hr),uy=-Math.sin(hr);ctx.strokeStyle='rgba(120,200,255,.9)';ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=1.5;
+      const a0=-S*1.9,a1=-S*0.85;ctx.beginPath();ctx.moveTo(ux*a0,uy*a0);ctx.lineTo(ux*a1,uy*a1);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(ux*a1,uy*a1);ctx.lineTo(ux*a1-ux*7-uy*4,uy*a1-uy*7+ux*4);ctx.lineTo(ux*a1-ux*7+uy*4,uy*a1-uy*7-ux*4);ctx.closePath();ctx.fill();}
+    const rot=signNorm(h-SIGN_ZERO[SIGN.zero])*Math.PI/180;   // CCW symbol rotation from its rotation-0 pose
+    if(SIGN.icon){ctx.rotate(-rot);const im=SIGN.icon,k=S/Math.max(im.width,im.height);ctx.drawImage(im,-im.width*k/2,-im.height*k/2,im.width*k,im.height*k);}
+    else{ // built-in symbol (like the TSGN block): post circle + sign face on the side the drivers come from
+      ctx.rotate(-(hr+Math.PI/2));            // at rotation 0 (southbound) the face line sits on the post's north side, toward the drivers coming from the north
+      const r=S*0.2;ctx.strokeStyle=p.sg.manual!=null?'#ffd24a':'#3ddc6e';ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.stroke();
+      ctx.strokeStyle='#e7ecf7';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-S*0.6,-r);ctx.lineTo(S*0.6,-r);ctx.stroke();}
+    ctx.restore();
+    if(view.s>1.2||sel){ctx.font='600 10px ui-monospace,monospace';drawLabel(signRotText(signRotOfHeading(h))+'°',x+S*0.6,y+S*0.75,p.sg.manual!=null?'#ffd24a':'#9fe8b0');}
+  });
+}
+function signHit(sx,sy){let b=null,bd=SIGN.size*0.8;(SIGN.signs||[]).forEach(p=>{const[x,y]=W2S(p.E,p.N),d=Math.hypot(x-sx,y-sy);if(d<bd){bd=d;b=p;}});return b;}
+function signDown(sx,sy){const p=signHit(sx,sy);if(!p)return false;SIGN.sel=p;drag={signAim:p,sx,sy,moved:false};renderSignPanel();draw();
+  hud(`🪧 point ${p.id} selected — drag toward where its drivers come FROM, or use Flip / ±90° in the panel`);return true;}
+function signAim(sx,sy){const p=drag.signAim,[x,y]=W2S(p.E,p.N);if(Math.hypot(sx-x,sy-y)<SIGN.size*0.9&&!drag.moved)return;drag.moved=true;
+  const[E,N]=S2W(sx,sy);p.sg.manual=signNorm(Math.atan2(p.N-N,p.E-E)*180/Math.PI);   // drivers travel from the cursor toward the sign
+  hud(`🪧 point ${p.id}: ${signRotText(signRotOfHeading(p.sg.manual))}° — release to keep`);renderSignPanel();draw();}
+function signSetManual(p,h){if(!p)return;p.sg.manual=h==null?null:signNorm(h);renderSignPanel();draw();}
+function setSignFix(on){if(on){disarmOtherPickTools.keepSign=true;disarmOtherPickTools();disarmOtherPickTools.keepSign=false;}SIGN.fix=on;if(on){if(MEASURE.on)setMeasure(false);}$('signFixBtn').classList.toggle('on',on);$('signFixBtn').textContent=on?'■ Stop fixing':'✋ Fix mode';
+  cv.style.cursor=on?'pointer':'';hud(on?'🪧 ✋ click a sign to select it, drag from it toward where its drivers come from · Esc stops':'🪧 fix mode off');draw();}
+function renderSignPanel(){
+  if(!$('signPanel').classList.contains('show'))return;
+  const S=SIGN.signs||[],flag=S.filter(p=>p.sg.flags.length&&p.sg.manual==null),man=S.filter(p=>p.sg.manual!=null);
+  $('signSummary').innerHTML=!S.length?`No points with code <b>${soEsc(SIGN.codes)}</b> — import survey points (LandXML or PNEZD CSV) first.`:
+    `<b>${S.length}</b> sign${S.length>1?'s':''} · ${SIGN.lines.length} CL line${SIGN.lines.length===1?'':'s'} · <span style="color:#ff8c3c">${flag.length} to check</span> · <span style="color:var(--gold)">${man.length} fixed by hand</span>${SIGN.applied?` · ✔ codes applied`:''}`+
+    (!SIGN.lines.length&&S.length?'<br><span style="color:#ff8c3c">⚠ no CL linework — add a CL alignment, *CL-coded points or a CL layer</span>':'');
+  const sel=SIGN.sel;
+  $('signSelBox').innerHTML=sel?`<b>Point ${soEsc(sel.id)}</b> · ${soEsc(sel.code)} → <b>${soEsc(signNewCode(sel))}</b><br><span class="note">${sel.sg.line?`CL: ${soEsc(sel.sg.line)} (${sel.sg.dist.toFixed(1)} away, ${soEsc(sel.sg.why)})`:'no CL'}${sel.sg.flags.length?' · ⚠ '+soEsc(sel.sg.flags.join('; ')):''}</span>`:'<span class="note">✋ Fix mode: click a sign on the map (or a row below) to select it.</span>';
+  ['signFlipBtn','signL90Btn','signR90Btn','signAltBtn','signResetBtn','signOkBtn'].forEach(id=>$(id).disabled=!sel||signHeading(sel)==null&&id!=='signResetBtn');
+  $('signAltBtn').disabled=!sel||sel.sg.alt==null;
+  const rows=[...flag,...S.filter(p=>!flag.includes(p))];
+  $('signTable').innerHTML=!S.length?'':`<tr><th style="text-align:left">Pt</th><th style="text-align:left">Code now</th><th style="text-align:left">→ New</th><th style="text-align:left">Check</th></tr>`+
+    rows.map(p=>`<tr data-sgid="${S.indexOf(p)}" style="border-top:1px solid var(--rule);cursor:pointer;${p===sel?'background:rgba(255,210,74,.15)':''}"><td>${soEsc(p.id)}</td><td>${soEsc(p.code)}</td>`+
+      `<td style="color:${p.sg.manual!=null?'var(--gold)':'inherit'}">${soEsc(signNewCode(p))}</td><td style="color:#ff8c3c">${p.sg.manual!=null?'✋ fixed':soEsc(p.sg.flags.join('; '))}</td></tr>`).join('');
+  $('signApplyBtn').disabled=$('signCsvBtn').disabled=$('signXmlBtn').disabled=!S.length;
+  $('signLines').innerHTML=SIGN.lines.map(L=>{const n=S.filter(p=>p.sg.line===L.name).length;const m=signLineMode(L);
+    return `<div style="display:flex;gap:6px;align-items:center;margin-bottom:3px"><span style="flex:1;word-break:break-all" title="${soEsc(L.src)}">${soEsc(L.name)} <span class="note">(${n})</span></span>`+
+      `<select data-clkey="${soEsc(L.key)}" style="background:var(--panel2);color:var(--text);border:1px solid var(--rule);border-radius:5px;padding:2px;font-size:11px">`+
+      [['auto','Auto (OSM / divided pair / two-way)'],['two','Two-way (no pairing)'],['one','One-way → (line dir)'],['oneRev','One-way ← (reversed)']].map(([v,t])=>`<option value="${v}"${v===m?' selected':''}>${t}</option>`).join('')+`</select></div>`;}).join('')||'<span class="note">none found</span>';
+}
+function signRefresh(){signCompute();renderSignPanel();draw();}
+function signCSV(){return POINTS.map(p=>[p.id,p.N.toFixed(4),p.E.toFixed(4),(p.Z||0).toFixed(4),p.sg?signNewCode(p):p.code].map(v=>/[",]/.test(String(v))?`"${String(v).replace(/"/g,'""')}"`:v).join(',')).join('\r\n')+'\r\n';}
+function signXML(){const x=v=>String(v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" version="1.2">\n<CgPoints>\n`+
+    POINTS.map(p=>{const c=p.sg?signNewCode(p):p.code;return `<CgPoint name="${x(p.id)}" code="${x(c)}" desc="${x(c)}">${p.N.toFixed(4)} ${p.E.toFixed(4)} ${(p.Z||0).toFixed(4)}</CgPoint>`;}).join('\n')+`\n</CgPoints>\n</LandXML>\n`;}
+$('signBtn').onclick=()=>{const p=$('signPanel');p.classList.toggle('show');const on=p.classList.contains('show');$('signBtn').classList.toggle('on',on);if(on)signRefresh();else{if(SIGN.fix)setSignFix(false);draw();}};
+$('signCloseBtn').onclick=()=>{$('signPanel').classList.remove('show');$('signBtn').classList.remove('on');if(SIGN.fix)setSignFix(false);draw();};
+[['signCodes','codes'],['signClCodes','clCodes'],['signTpl','tpl']].forEach(([id,k])=>$(id).addEventListener('change',()=>{SIGN[k]=$(id).value;signRefresh();}));
+[['signMaxDist','maxDist'],['signPair','pair'],['signGap','gap'],['signDec','dec']].forEach(([id,k])=>$(id).addEventListener('change',()=>{const v=parseFloat($(id).value);if(v>=0)SIGN[k]=v;signRefresh();}));
+$('signConv').onchange=()=>{SIGN.conv=$('signConv').value;signRefresh();};
+$('signZero').onchange=()=>{SIGN.zero=$('signZero').value;signRefresh();};
+$('signSize').oninput=()=>{SIGN.size=+$('signSize').value;draw();};
+$('signArrows').onchange=()=>{SIGN.arrows=$('signArrows').checked;draw();};
+$('signShow').onchange=()=>{SIGN.show=$('signShow').checked;draw();};
+$('signLines').onchange=e=>{const s=e.target.closest('[data-clkey]');if(!s)return;SIGN.modes[s.dataset.clkey]=s.value;signRefresh();};
+$('signIconInput').onchange=()=>{const f=$('signIconInput').files[0];if(!f)return;const im=new Image();im.onload=()=>{SIGN.icon=im;SIGN.iconName=f.name;$('signIconName').textContent=f.name;$('signIconClear').hidden=false;draw();hud(`🪧 icon "${f.name}" — drawn at rotation 0 = facing traffic traveling ${({S:'south',N:'north',E:'east',W:'west'})[SIGN.zero]}`);};im.onerror=()=>hud('🪧 could not read that image');im.src=URL.createObjectURL(f);};
+$('signIconClear').onclick=()=>{SIGN.icon=null;$('signIconName').textContent='built-in symbol';$('signIconClear').hidden=true;$('signIconInput').value='';draw();};
+$('signRerunBtn').onclick=()=>{signCompute(false);renderSignPanel();draw();hud('🪧 every sign re-rotated from the CL linework (hand fixes cleared)');};
+$('signFixBtn').onclick=()=>setSignFix(!SIGN.fix);
+$('signFlipBtn').onclick=()=>signSetManual(SIGN.sel,signHeading(SIGN.sel)+180);
+$('signL90Btn').onclick=()=>signSetManual(SIGN.sel,signHeading(SIGN.sel)+90);
+$('signR90Btn').onclick=()=>signSetManual(SIGN.sel,signHeading(SIGN.sel)-90);
+$('signAltBtn').onclick=()=>{if(SIGN.sel&&SIGN.sel.sg.alt!=null)signSetManual(SIGN.sel,SIGN.sel.sg.alt);};
+$('signOkBtn').onclick=()=>{if(SIGN.sel&&signHeading(SIGN.sel)!=null)signSetManual(SIGN.sel,signHeading(SIGN.sel));};
+$('signResetBtn').onclick=()=>signSetManual(SIGN.sel,null);
+$('signTable').onclick=e=>{const tr=e.target.closest('[data-sgid]');if(!tr)return;const p=SIGN.signs[+tr.dataset.sgid];if(!p)return;SIGN.sel=p;
+  if(!is3D&&!profileOn){const c=cv.getBoundingClientRect();if(view.s<3)view.s=3;view.x=c.width/2-p.E*view.s;view.y=c.height/2+p.N*view.s;scheduleMapRefresh();}renderSignPanel();draw();};
+$('signApplyBtn').onclick=()=>{let n=0;(SIGN.signs||[]).forEach(p=>{const c=signNewCode(p);if(c!==p.code){p.code=c;n++;}});SIGN.applied++;signRefresh();hud(`🪧 rotation written into ${n} point code${n===1?'':'s'} — ⬇ CSV / LandXML to take them to Civil 3D`);};
+$('signCsvBtn').onclick=()=>downloadBlob(new Blob([signCSV()],{type:'text/csv'}),'points-sign-rotation-PNEZD.csv');
+$('signXmlBtn').onclick=()=>downloadBlob(new Blob([signXML()],{type:'application/xml'}),'points-sign-rotation.xml');
+/* ↥ Import points (CSV / TXT): P,N,E,Z,D (or P,E,N,Z,D — whichever lands on the existing drawing) */
+function importPointsCSV(text,fname){
+  const rows=text.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>l.includes(',')?l.split(',').map(s=>s.trim().replace(/^"|"$/g,'')):l.split(/\s+/));
+  const pts=rows.filter(r=>r.length>=4&&[1,2,3].every(i=>r[i]!==''&&isFinite(+r[i]))).map(r=>({id:r[0],a:+r[1],b:+r[2],Z:+r[3],code:r.slice(4).join(' ').trim()}));
+  if(!pts.length){hud(`no P,N,E,Z,D rows found in ${fname}`);return;}
+  const had=bounds(),hadNothing=!(had.minE<=had.maxE);let pnezd=true;
+  if(!hadNothing){const inside=sw=>pts.filter(p=>{const E=sw?p.a:p.b,N=sw?p.b:p.a;return E>=had.minE-2000&&E<=had.maxE+2000&&N>=had.minN-2000&&N<=had.maxN+2000;}).length;pnezd=inside(false)>=inside(true);}
+  pts.forEach(p=>POINTS.push({id:p.id,N:pnezd?p.a:p.b,E:pnezd?p.b:p.a,Z:p.Z,code:p.code}));
+  renderLayerPanel();updateJobPill();scheduleStreetFetch();
+  ['fitBtn','orbitBtn','snapBtn','measureBtn','deleteBtn'].forEach(id=>$(id).disabled=false);
+  if(hadNothing)fit();else draw();
+  if($('signPanel').classList.contains('show'))signRefresh();
+  hud(`imported ${pts.length} point(s) from ${fname} as ${pnezd?'P,N,E,Z,D':'P,E,N,Z,D'}`);
+}
+$('csvPtsInput').onchange=async()=>{const f=$('csvPtsInput').files[0];if(!f)return;importPointsCSV(await f.text(),f.name);$('csvPtsInput').value='';$('importMenu').classList.remove('show');};
 // A dark halo behind every label keeps it readable where two layers' geometry (or two
 // networks' manholes sitting at the same physical intersection) overlap — plain fillText
 // alone goes illegible the instant a label lands on top of another color/line.
@@ -1758,6 +2009,7 @@ function draw2D(){
   ctx.globalAlpha=1;
   drawSlopeMeasurements((E,N)=>W2S(E,N));
   drawMeasurements((E,N)=>W2S(E,N));
+  drawSigns();
   drawStaOff((E,N)=>W2S(E,N));
   drawDeleteHover();
   drawCmpOverlay((E,N)=>W2S(E,N));
@@ -3520,7 +3772,7 @@ function disarmOtherPickTools(){
   elevPick=false;$('elevBtn').classList.remove('on');snapOn=false;$('snapBtn').classList.remove('on');
   waterDumpOn=false;$('waterDumpBtn').classList.remove('on');
   if(slopePick)setSlopePick(false);if(declutterOn)setDeclutter(false);if(rainPaintOn)setRainPaint(false);if(basinPlaceOn)setBasinPlace(false);
-  if(STAOFF.on)setStaOff(false);if(DEL.on)setDelete(false);
+  if(STAOFF.on)setStaOff(false);if(DEL.on)setDelete(false);if(SIGN.fix&&!disarmOtherPickTools.keepSign)setSignFix(false);
 }
 function setMeasure(on){
   if(on&&profileOn){hud('🧭 Measure works in 2D plan and 3D, not the profile view — press P to switch back first');on=false;}
@@ -5047,6 +5299,7 @@ function importLandXML(text){
   $('geomLabelsBtn').disabled=ALIGNMENTS.length===0;$('staOffBtn').disabled=ALIGNMENTS.length===0;$('cutSheetBtn').disabled=ALIGNMENTS.length===0;
   $('profileBtn').disabled=ALIGNMENTS.length===0;
   if(hadNothing)fit();else draw();
+  if($('signPanel').classList.contains('show'))signRefresh();
   const parts=[];
   if(nSurf)parts.push(`${nSurf} surface(s) (${nTri} tri)`);
   if(nPts)parts.push(`${nPts} point(s)`);
@@ -5464,6 +5717,7 @@ cv.addEventListener('pointerdown',e=>{
     drag={orbit:true,sx,sy,az:orbit.az,el:orbit.el,ox:orbit.ox,oy:orbit.oy,shift:e.shiftKey,measure:MEASURE.on};   // 🧭 in 3D: released without moving = a measure click (see pointerup)
     try{cv.setPointerCapture(e.pointerId);}catch(_){}return;
   }
+  if(SIGN.fix&&!profileOn&&signDown(sx,sy)){try{cv.setPointerCapture(e.pointerId);}catch(_){}return;}
   if(basinPlaceOn){basinClick(sx,sy);return;}
   if(rainPaintOn){paintRainAt(sx,sy);drag={rainPaint:true};try{cv.setPointerCapture(e.pointerId);}catch(_){}draw();return;}
   if(declutterOn){const h=declutterHit(sx,sy);if(h)declutterRemove(h);else hud('✂ nothing removable there — click a cut-sheet stake or a 📍 label · Esc to stop');return;}
@@ -5566,6 +5820,8 @@ cv.addEventListener('pointermove',e=>{
   }
   if(!drag&&!is3D&&!profileOn&&CMP.res&&CMP.show){const[E,N]=S2W(sx,sy),q=cmpAt(E,N);if(q)hud(`🆚 ΔZ ${cmpS(q.d)} (${Math.abs(q.d)<=CMP.tol?'within ±'+CMP.tol:q.d>0?'B above A — fill':'B below A — cut'}) · A ${q.za.toFixed(3)} · B ${q.zb.toFixed(3)} · E ${E.toFixed(2)} N ${N.toFixed(2)}`);}
   if(!drag&&!is3D&&!profileOn&&GEOM_POINTS.length){const cp=curvePointHit(sx,sy);cv.style.cursor=cp?'pointer':'crosshair';if(cp)hud(`click ${cp.type} to show ${cp.align.name}'s curve properties`);}
+  if(drag&&drag.signAim){signAim(sx,sy);return;}
+  if(SIGN.fix&&!drag&&!is3D&&!profileOn){const h=signHit(sx,sy);if(h!==SIGN.hover){SIGN.hover=h;draw();}cv.style.cursor=h?'pointer':'grab';if(h)hud(`🪧 point ${h.id} · ${h.code}${h.sg.flags.length?' · ⚠ '+h.sg.flags.join('; '):''}`);return;}
   if(!drag)return;
   if(drag.orbit){if(drag.shift){orbit.ox=drag.ox+(sx-drag.sx);orbit.oy=drag.oy+(sy-drag.sy);}
     else{orbit.az=drag.az+(sx-drag.sx)*0.008;orbit.el=Math.max(0.12,Math.min(1.55,drag.el-(sy-drag.sy)*0.006));}draw();return;}
@@ -5625,6 +5881,7 @@ window.addEventListener('keydown',e=>{
   if(e.key==='Escape'){
     if(MEASURE.on){if(MEASURE.pts.length){const had=MEASURE.pts.length>1;measureFinish(false);if(!had)hud('🧭 point cleared — click to start, Esc again to stop');}else{setMeasure(false);hud('🧭 measure stopped');}draw();}
     else if(DEL.on){setDelete(false);}
+    else if(SIGN.fix){if(SIGN.sel){SIGN.sel=null;renderSignPanel();draw();}else setSignFix(false);}
     else if(STAOFF.on){if(STAOFF.align){STAOFF.align=null;STAOFF.hover=null;liveSnap=null;renderStaOffPanel();hud('🎯 step 1: click an alignment on the map · Esc again stops');}else{setStaOff(false);hud('🎯 station / offset stopped');}draw();}
     else if(declutterOn){setDeclutter(false);hud('✂ declutter off');}
     else if(profileOn&&PROF.tool){if(PROF.measA){PROF.measA=null;hud('measure point A cleared');}else{PROF.tool=null;hud('profile tool off');}renderProfileExtras();draw();}
@@ -5813,7 +6070,7 @@ function resetPanels(){
   });
   hud('panels reset to their default positions');
 }
-[['layerPanel'],['curvePanel'],['cutPanel'],['pipeLabelPanel'],['surfaceDisplayPanel'],['cmpPanel'],['lazPanel'],['geomLabelPanel'],['geomTablePanel'],['elevSpotsPanel'],['slopePanel'],['measurePanel'],['staOffPanel'],['profilePanel'],
+[['layerPanel'],['curvePanel'],['cutPanel'],['pipeLabelPanel'],['surfaceDisplayPanel'],['cmpPanel'],['lazPanel'],['signPanel'],['geomLabelPanel'],['geomTablePanel'],['elevSpotsPanel'],['slopePanel'],['measurePanel'],['staOffPanel'],['profilePanel'],
  ['view3dBox','⟲ 3D View'],['rainBox','🌧 Rain & Drainage'],['snapBox','🧲 Snap'],['legend','Legend',{collapsed:true}]]
   .forEach(([id,title,opt])=>makeFloating($(id),title||'',opt));
 $('resetPanelsBtn').onclick=resetPanels;
@@ -5831,7 +6088,7 @@ $('importMenuBtn').onclick=e=>{
   m.style.left=Math.max(8,Math.min(r.left,innerWidth-230))+'px';m.style.top=(r.bottom+4)+'px';m.classList.toggle('show');
 };
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#importMenu,#importMenuBtn'))$('importMenu').classList.remove('show');});
-['dxfInput','landxmlInput','dwgInput'].forEach(id=>$(id).addEventListener('change',()=>$('importMenu').classList.remove('show')));
+['dxfInput','landxmlInput','dwgInput','csvPtsInput'].forEach(id=>$(id).addEventListener('change',()=>$('importMenu').classList.remove('show')));
 
 /* ---------- ⚙ Display ▾ menu, the « Tools rail, 🔍 Find tool ----------
    The top bar keeps only file / view actions; every analysis tool sits in the grouped rail on
@@ -5932,7 +6189,7 @@ window.addEventListener('keydown',e=>{
 
 
 /* ---------- version badge — CHANGED ON EVERY PUSH (new animal + name + build+1; see CLAUDE.md), mirroring FBK-Checker's own fruit badge ---------- */
-const VERSION={animal:'🦀',name:'CRAB',build:49};
+const VERSION={animal:'🦞',name:'LOBSTER',build:50};
 function rotateAnimal(){const b=$('animalBadge');b.style.transform='rotate(360deg)';setTimeout(()=>{b.style.transform='rotate(0deg)';},200);}
 function showVersion(){const b=$('animalBadge');b.textContent=`${VERSION.animal} ${VERSION.name} · b${VERSION.build}`;
   b.title=`Build ${VERSION.build} · ${VERSION.name} — if this matches what Claude pushed, you're on the latest (no cache)`;}

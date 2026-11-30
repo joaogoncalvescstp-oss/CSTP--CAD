@@ -556,6 +556,35 @@ dependencies, and nothing to install.
 - In Chrome / Edge, **📁 Save straight into a folder** writes each piece directly to disk
   (no RAM limit). Otherwise the pieces stay in the browser with a ⬇ link each and ⬇ All.
 
+## 🪧 Sign Rotation (TSGN<ROTATION>)
+
+- **🪧 Sign Rotation** (Labels group) gives every survey point coded **TSGN** (setting:
+  comma list, `*` wildcard) a rotation so its sign symbol faces the drivers who read it.
+  **Rotation 0** = the block's default pose, facing traffic traveling **south** (changeable:
+  N / E / W), angles **CCW** like AutoCAD (or CW).
+- The road comes from **CL linework**: alignments named CL, points coded **`*CL`** (CL, RDCL,
+  NBCL…; strung in point-number order, broken at gaps over the *CL point gap*) and DXF lines on
+  CL layers.
+  - **Two-way**: the sign serves the driver who has it on the **right**.
+  - **Divided**: two CLs running parallel within *Divided pair ≤* (one per carriageway) are each
+    one-way with the median on the driver's left; a sign serves its nearest carriageway, so
+    median signs face that carriageway's drivers.
+  - **One-way**: from OpenStreetMap `oneway` tags (Ramsey County jobs, 🏷 Streets on), or set any
+    CL to One-way → / ← in *CL lines & road type*.
+- **Check it**: every sign is drawn as its symbol (post circle + face line, like the TSGN
+  block) or **↥ Upload icon** (your PNG / SVG drawn as it looks at rotation 0), with a blue
+  arrow for the traffic it faces and its rotation. **Outliers** get an orange ring and sort to
+  the top of the table: far from any CL, right on a CL, at an intersection (another CL about as
+  close, crossing → *↔ Cross street*), or an existing rotation in the code that disagrees.
+- **Fix**: **✋ Fix mode** → click a sign, drag from it toward where its drivers come **from**;
+  or ⟲ Flip 180° / ±90° / ↔ Cross street / ✔ OK / ↺ Auto. Hand fixes stay through re-runs
+  (↻ Re-run auto clears them).
+- **✔ Apply to codes** writes the rotation with the template `{code} {rot} {rest}` →
+  `TSGN 90.0 STOP`; **⬇ CSV** (PNEZD) / **⬇ LandXML** export all points for Civil 3D
+  description keys.
+- **↥ Import ▾ → points CSV / TXT (PNEZD)** loads field points (comma / space / tab; PENZD is
+  detected when it lands on the loaded drawing).
+
 ## 3D orbit view, aerial MAP background, and CAD object snap
 
 Three subsystems ported over from this project's sibling app, FBK-Checker,
