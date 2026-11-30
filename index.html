@@ -1714,7 +1714,7 @@ function signHeadingFrom(L,r,p,mode){
   return {h:right?t:[-t[0],-t[1]],why:'two-way'};
 }
 function signCompute(keepManual=true){
-  const re=signCodeRe();SIGN.lines=signCLLines();
+  const re=signCodeRe();SIGN.lines=signCLLines();   // (fresh lines → their 3D Z cache L.z3 rebuilds on the next 3D draw)
   const signs=[];
   POINTS.forEach(p=>{const s=signParse(p.code,re);if(!s){delete p.sg;return;}
     const old=p.sg;p.sg={...s,orig:old&&old.orig!=null?old.orig:p.code,manual:keepManual&&old&&old.manual?old.manual:null,flags:[],line:null};
@@ -1769,15 +1769,71 @@ function drawSigns(){
     if(view.s>1.2||sel){ctx.font='600 10px ui-monospace,monospace';drawLabel(signRotText(signRotOfHeading(h))+'°',x+S*0.6,y+S*0.75,p.sg.manual!=null?'#ffd24a':'#9fe8b0');}
   });
 }
-function signHit(sx,sy){let b=null,bd=SIGN.size*0.8;(SIGN.signs||[]).forEach(p=>{const[x,y]=W2S(p.E,p.N),d=Math.hypot(x-sx,y-sy);if(d<bd){bd=d;b=p;}});return b;}
+// sign's elevation for 3D: its own Z, else the surface under it, else the average of the others
+function signZ(p){if(isFinite(p.Z)&&p.Z!==0)return p.Z;const z=streetZ(p.E,p.N,null);if(z!=null)return z;return SIGN.zAvg||0;}
+// screen position + pixels-per-world-unit around a sign in the active view (2D plan or ⟲ 3D)
+function signScreen(p,P){if(!is3D){const[x,y]=W2S(p.E,p.N);return {x,y,ppw:view.s};}
+  const z=signZ(p),a=P(p.E,p.N,z),e=P(p.E+1,p.N,z),n=P(p.E,p.N+1,z);
+  return {x:a[0],y:a[1],z,ex:[e[0]-a[0],e[1]-a[1]],ny:[n[0]-a[0],n[1]-a[1]],ppw:Math.max(1e-9,Math.hypot(e[0]-a[0],e[1]-a[1]),Math.hypot(n[0]-a[0],n[1]-a[1]))};}
+/* ⟲ 3D: the symbol lies flat on the ground at the sign's elevation (seen through the orbit /
+   perspective camera) plus a standing post with the sign panel on top — front face (red, the
+   side drivers read) toward the approaching traffic, grey back — so which way each sign faces
+   reads at a glance from any orbit angle. Sizes follow the symbol-size slider in screen px. */
+function drawSigns3D(){
+  if(!SIGN.show||!SIGN.signs||!SIGN.signs.length)return;const P=makeProj3(),panel=$('signPanel').classList.contains('show');
+  const zs=SIGN.signs.map(p=>p.Z).filter(z=>isFinite(z)&&z!==0);SIGN.zAvg=zs.length?zs.reduce((a,b)=>a+b,0)/zs.length:(streetZ(SIGN.signs[0].E,SIGN.signs[0].N,null)??0);
+  if(panel)SIGN.lines.forEach(L=>{const m=signLineMode(L);
+    if(!L.z3)L.z3=L.pts.map(q=>isFinite(q.Z)&&q.Z!==0?q.Z:(streetZ(q.E,q.N,null)??SIGN.zAvg));
+    ctx.save();ctx.strokeStyle=m==='one'||m==='oneRev'?'rgba(240,180,60,.7)':'rgba(120,200,255,.45)';ctx.lineWidth=1.4;ctx.setLineDash([8,5]);
+    ctx.beginPath();L.pts.forEach((q,i)=>{const a=P(q.E,q.N,L.z3[i]);i?ctx.lineTo(a[0],a[1]):ctx.moveTo(a[0],a[1]);});ctx.stroke();ctx.restore();});
+  const ve=orbit.ve||1;
+  // far signs first so near ones overlap them
+  const list=SIGN.signs.map(p=>({p,s:signScreen(p,P)})).map(o=>({...o,t:P(o.p.E,o.p.N,o.s.z)[2]})).sort((a,b)=>a.t-b.t);
+  list.forEach(({p,s:sc})=>{const h=signHeading(p),z=sc.z,w=SIGN.size/sc.ppw;   // w = symbol size in world units
+    const bad=p.sg.flags.length&&p.sg.manual==null,sel=p===SIGN.sel,hov=p===SIGN.hover;
+    const ring=(R,fill,stroke,lw)=>{ctx.beginPath();for(let i=0;i<=32;i++){const a=Math.PI*2*i/32,q=P(p.E+R*Math.cos(a),p.N+R*Math.sin(a),z);i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]);}if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.lineWidth=lw;ctx.strokeStyle=stroke;ctx.stroke();}};
+    if(bad||sel||hov)ring(w*0.75,sel?'rgba(255,210,74,.25)':bad?'rgba(255,140,60,.22)':'rgba(255,255,255,.12)',sel?'#ffd24a':bad?'#ff8c3c':'#cfe0ff',sel?2:1.4);
+    if(h==null){ctx.fillStyle='#ff6b6b';ctx.font='700 13px ui-monospace,monospace';ctx.fillText('?',sc.x-4,sc.y+5);return;}
+    const hr=h*Math.PI/180,ux=Math.cos(hr),uy=Math.sin(hr),fx=-uy,fy=ux;           // u = travel dir, f = along the face
+    const W=(a,b,dz=0)=>P(p.E+a*ux+b*fx,p.N+a*uy+b*fy,z+dz/ve);              // local (along travel, along face, up)
+    const seg=(A,B)=>{ctx.beginPath();ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);ctx.stroke();};
+    if(SIGN.arrows){ctx.strokeStyle='rgba(120,200,255,.9)';ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=1.5;
+      seg(W(-w*1.9,0),W(-w*0.85,0));const t=W(-w*0.85,0),l=W(-w*1.1,-w*0.14),r=W(-w*1.1,w*0.14);
+      ctx.beginPath();ctx.moveTo(t[0],t[1]);ctx.lineTo(l[0],l[1]);ctx.lineTo(r[0],r[1]);ctx.closePath();ctx.fill();}
+    const rr=w*0.2;
+    if(SIGN.icon){const rot=signNorm(h-SIGN_ZERO[SIGN.zero])*Math.PI/180,c=Math.cos(rot),sn=Math.sin(rot),im=SIGN.icon,k=w/Math.max(im.width,im.height);
+      // image px → world (rotation 0 = image as drawn, north up), mapped through the camera as an affine at the sign
+      const o=P(p.E,p.N,z),ix=P(p.E+c,p.N+sn,z),iy=P(p.E+sn,p.N-c,z);   // +x image → (c,sn), +y image (down) → (sn,-c)
+      ctx.save();ctx.transform((ix[0]-o[0])*k,(ix[1]-o[1])*k,(iy[0]-o[0])*k,(iy[1]-o[1])*k,o[0],o[1]);ctx.drawImage(im,-im.width/2,-im.height/2);ctx.restore();}
+    else{ctx.strokeStyle=p.sg.manual!=null?'#ffd24a':'#3ddc6e';ctx.lineWidth=1.6;ring(rr,null,ctx.strokeStyle,1.6);
+      ctx.strokeStyle='#e7ecf7';ctx.lineWidth=2;seg(W(-rr,-w*0.6),W(-rr,w*0.6));}
+    // standing sign: post + panel (front = toward the approaching drivers, at -u)
+    const H=w*1.7,ph=w*0.55,pw=w*0.5;ctx.strokeStyle='#9aa4b8';ctx.lineWidth=2;seg(W(0,0),W(0,0,H));
+    const q=[W(-rr*0.5,-pw,H-ph),W(-rr*0.5,pw,H-ph),W(-rr*0.5,pw,H),W(-rr*0.5,-pw,H)];
+    // looking at the front means looking along +u: the camera's view direction has a + component on u
+    const cam=P(p.E+ux,p.N+uy,z)[2]-P(p.E,p.N,z)[2],front=cam<0;                 // toward-viewer coordinate shrinks along +u → camera looks along +u
+    ctx.beginPath();q.forEach((a,i)=>i?ctx.lineTo(a[0],a[1]):ctx.moveTo(a[0],a[1]));ctx.closePath();
+    ctx.fillStyle=front?(p.sg.manual!=null?'#ffd24a':'#e0453a'):'#5b6475';ctx.fill();ctx.lineWidth=1.2;ctx.strokeStyle=front?'#ffffff':'#2b3140';ctx.stroke();
+    const tp=W(0,0,H);ctx.font='600 10px ui-monospace,monospace';
+    if(orbit.s>1.2||sel)drawLabel(signRotText(signRotOfHeading(h))+'°',tp[0]+8,tp[1]-4,p.sg.manual!=null?'#ffd24a':'#9fe8b0');
+  });
+}
+function signHit(sx,sy){let b=null,bd=SIGN.size*0.8;const P=is3D?makeProj3():null;
+  (SIGN.signs||[]).forEach(p=>{const c=signScreen(p,P),d=Math.hypot(c.x-sx,c.y-sy);let dd=d;
+    if(is3D){const h=signHeading(p);if(h!=null){const w=SIGN.size/c.ppw,ve=orbit.ve||1,t=P(p.E,p.N,c.z+w*1.45/ve);dd=Math.min(d,Math.hypot(t[0]-sx,t[1]-sy));}}   // the panel top counts too
+    if(dd<bd){bd=dd;b=p;}});return b;}
 function signDown(sx,sy){const p=signHit(sx,sy);if(!p)return false;SIGN.sel=p;drag={signAim:p,sx,sy,moved:false};renderSignPanel();draw();
   hud(`🪧 point ${p.id} selected — drag toward where its drivers come FROM, or use Flip / ±90° in the panel`);return true;}
-function signAim(sx,sy){const p=drag.signAim,[x,y]=W2S(p.E,p.N);if(Math.hypot(sx-x,sy-y)<SIGN.size*0.9&&!drag.moved)return;drag.moved=true;
-  const[E,N]=S2W(sx,sy);p.sg.manual=signNorm(Math.atan2(p.N-N,p.E-E)*180/Math.PI);   // drivers travel from the cursor toward the sign
+function signAim(sx,sy){const p=drag.signAim,c=signScreen(p,is3D?makeProj3():null);if(Math.hypot(sx-c.x,sy-c.y)<SIGN.size*0.9&&!drag.moved)return;drag.moved=true;
+  let dE,dN;   // world direction from the sign toward the cursor
+  if(!is3D){const[E,N]=S2W(sx,sy);dE=E-p.E;dN=N-p.N;}
+  else{const ax=sx-c.x,ay=sy-c.y,[a,b]=c.ex,[cc,d]=c.ny,det=a*d-b*cc;if(Math.abs(det)<1e-9)return;   // screen delta → ground plane at the sign's Z
+    dE=(ax*d-ay*cc)/det;dN=(a*ay-b*ax)/det;}
+  p.sg.manual=signNorm(Math.atan2(-dN,-dE)*180/Math.PI);   // drivers travel from the cursor toward the sign
   hud(`🪧 point ${p.id}: ${signRotText(signRotOfHeading(p.sg.manual))}° — release to keep`);renderSignPanel();draw();}
 function signSetManual(p,h){if(!p)return;p.sg.manual=h==null?null:signNorm(h);renderSignPanel();draw();}
 function setSignFix(on){if(on){disarmOtherPickTools.keepSign=true;disarmOtherPickTools();disarmOtherPickTools.keepSign=false;}SIGN.fix=on;if(on){if(MEASURE.on)setMeasure(false);}$('signFixBtn').classList.toggle('on',on);$('signFixBtn').textContent=on?'■ Stop fixing':'✋ Fix mode';
-  cv.style.cursor=on?'pointer':'';hud(on?'🪧 ✋ click a sign to select it, drag from it toward where its drivers come from · Esc stops':'🪧 fix mode off');draw();}
+  cv.style.cursor=on?'pointer':'';hud(on?`🪧 ✋ click a sign to select it, drag from it toward where its drivers come from${is3D?' (in ⟲ 3D the drag is read on the ground; drag empty space to orbit)':''} · Esc stops`:'🪧 fix mode off');draw();}
 function renderSignPanel(){
   if(!$('signPanel').classList.contains('show'))return;
   const S=SIGN.signs||[],flag=S.filter(p=>p.sg.flags.length&&p.sg.manual==null),man=S.filter(p=>p.sg.manual!=null);
@@ -1824,7 +1880,8 @@ $('signAltBtn').onclick=()=>{if(SIGN.sel&&SIGN.sel.sg.alt!=null)signSetManual(SI
 $('signOkBtn').onclick=()=>{if(SIGN.sel&&signHeading(SIGN.sel)!=null)signSetManual(SIGN.sel,signHeading(SIGN.sel));};
 $('signResetBtn').onclick=()=>signSetManual(SIGN.sel,null);
 $('signTable').onclick=e=>{const tr=e.target.closest('[data-sgid]');if(!tr)return;const p=SIGN.signs[+tr.dataset.sgid];if(!p)return;SIGN.sel=p;
-  if(!is3D&&!profileOn){const c=cv.getBoundingClientRect();if(view.s<3)view.s=3;view.x=c.width/2-p.E*view.s;view.y=c.height/2+p.N*view.s;scheduleMapRefresh();}renderSignPanel();draw();};
+  if(is3D){orbit.cx=p.E;orbit.cy=p.N;orbit.cz=signZ(p);orbit.ox=orbit.oy=0;if(orbit.persp)perspResetCamera();}
+  else if(!profileOn){const c=cv.getBoundingClientRect();if(view.s<3)view.s=3;view.x=c.width/2-p.E*view.s;view.y=c.height/2+p.N*view.s;scheduleMapRefresh();}renderSignPanel();draw();};
 $('signApplyBtn').onclick=()=>{let n=0;(SIGN.signs||[]).forEach(p=>{const c=signNewCode(p);if(c!==p.code){p.code=c;n++;}});SIGN.applied++;signRefresh();hud(`🪧 rotation written into ${n} point code${n===1?'':'s'} — ⬇ CSV / LandXML to take them to Civil 3D`);};
 $('signCsvBtn').onclick=()=>downloadBlob(new Blob([signCSV()],{type:'text/csv'}),'points-sign-rotation-PNEZD.csv');
 $('signXmlBtn').onclick=()=>downloadBlob(new Blob([signXML()],{type:'application/xml'}),'points-sign-rotation.xml');
@@ -2075,6 +2132,7 @@ function draw3D(){
   ctx.globalAlpha=1;
   drawSlopeMeasurements((E,N,Z)=>P3(E,N,Z));
   drawMeasurements((E,N,Z)=>P3(E,N,Z));
+  drawSigns3D();
   if(MEASURE.on)drawSnapMarker();
   drawCmpOverlay((E,N,Z)=>P3(E,N,Z));
   drawStreetNames((E,N,Z)=>P3(E,N,Z),true);
@@ -5709,6 +5767,7 @@ cv.addEventListener('pointerdown',e=>{
   }
   if(is3D){
     const vc=vcubeHit(sx,sy);if(vc){vcubeClick(vc);return;}
+    if(SIGN.fix&&signDown(sx,sy)){try{cv.setPointerCapture(e.pointerId);}catch(_){}return;}
     if(MEASURE.on){liveSnap=null;MEASURE.hover=null;}
     if(!e.shiftKey){                                       // rotate around whatever's under the cursor, not a fixed far-off pivot — same fix FBK-Checker's own orbit view needed for a large, elongated site
       const pv=pickOrbitPivot(sx,sy);retargetOrbitPivot(sx,sy,pv);
@@ -5802,6 +5861,7 @@ cv.addEventListener('pointermove',e=>{
     if(PROF.tool==='measure'&&PROF.measA)hud('📏 '+profMeasureText(PROF.measA,PROF.hover));
     else if(PROF.hover.label)hud(`${PROF.hover.label} · STA ${formatStation(PROF.hover.sta)} · EL ${PROF.hover.elev.toFixed(3)}`);
     draw();return;}
+  if(SIGN.fix&&is3D&&!drag){const h=signHit(sx,sy);if(h!==SIGN.hover){SIGN.hover=h;draw();}if(h){cv.style.cursor='pointer';hud(`🪧 point ${h.id} · ${h.code}${h.sg.flags.length?' · ⚠ '+h.sg.flags.join('; '):''}`);return;}}
   if(is3D&&!drag){                                          // 🧊 view cube hover
     const vc=vcubeHit(sx,sy),changed=(vc&&vc.id)!==(VCUBE.hover&&VCUBE.hover.id);
     VCUBE.hover=vc;cv.style.cursor=vc?'pointer':'grab';
@@ -6189,7 +6249,7 @@ window.addEventListener('keydown',e=>{
 
 
 /* ---------- version badge — CHANGED ON EVERY PUSH (new animal + name + build+1; see CLAUDE.md), mirroring FBK-Checker's own fruit badge ---------- */
-const VERSION={animal:'🦞',name:'LOBSTER',build:50};
+const VERSION={animal:'🦚',name:'PEACOCK',build:51};
 function rotateAnimal(){const b=$('animalBadge');b.style.transform='rotate(360deg)';setTimeout(()=>{b.style.transform='rotate(0deg)';},200);}
 function showVersion(){const b=$('animalBadge');b.textContent=`${VERSION.animal} ${VERSION.name} · b${VERSION.build}`;
   b.title=`Build ${VERSION.build} · ${VERSION.name} — if this matches what Claude pushed, you're on the latest (no cache)`;}

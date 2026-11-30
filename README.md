@@ -579,6 +579,12 @@ dependencies, and nothing to install.
 - **Fix**: **✋ Fix mode** → click a sign, drag from it toward where its drivers come **from**;
   or ⟲ Flip 180° / ±90° / ↔ Cross street / ✔ OK / ↺ Auto. Hand fixes stay through re-runs
   (↻ Re-run auto clears them).
+- **⟲ 3D view**: each sign's symbol / uploaded icon lies on the ground at the sign's elevation
+  (its Z, else the TIN under it) seen through the orbit / perspective camera, plus a standing
+  post with the sign panel — **red front** toward the approaching drivers, **grey back** — so
+  the facing reads from any angle. ✋ Fix mode works in 3D too: click a sign (or its panel),
+  drag toward where its drivers come from (read on the ground plane); dragging empty space
+  still orbits. Clicking a table row re-centers the orbit on that sign.
 - **✔ Apply to codes** writes the rotation with the template `{code} {rot} {rest}` →
   `TSGN 90.0 STOP`; **⬇ CSV** (PNEZD) / **⬇ LandXML** export all points for Civil 3D
   description keys.
