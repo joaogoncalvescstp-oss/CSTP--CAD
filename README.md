@@ -591,6 +591,48 @@ dependencies, and nothing to install.
 - **↥ Import ▾ → points CSV / TXT (PNEZD)** loads field points (comma / space / tab; PENZD is
   detected when it lands on the loaded drawing).
 
+## 🌐 GIS Export (GeoJSON / Esri JSON / shapefile)
+
+- **🌐 GIS Export** (Export group) writes everything loaded out as real GIS features with
+  attributes, so the job opens in ArcGIS Pro / ArcMap, QGIS, Google Earth, Leaflet or any
+  web map. Nothing is uploaded — every byte is written in the browser.
+- **Formats**
+  - **GeoJSON — one `.geojson`**: an RFC 7946 `FeatureCollection` with every feature tagged
+    with its own `layer` property.
+  - **GeoJSON — one per layer (`.zip`)**: the same features split into a file per layer.
+  - **Esri JSON FeatureSets (`.zip`)**: one ArcGIS REST *FeatureSet* per layer —
+    `geometryType`, `spatialReference`, `fields` (with Esri field types) and `features` with
+    `attributes` — the shape Esri's own REST API returns.
+  - **Esri Shapefile (`.zip`)**: a real shapefile set per layer — `.shp` + `.shx` + `.dbf`
+    (dBase III) + `.prj` (WKT) + `.cpg` — written byte for byte here: Point / Polyline /
+    Polygon, or **PointZ / PolylineZ / PolygonZ** when *Z elevations* is on (measures written
+    as no-data).
+  - A shapefile holds one geometry type, so points, lines and polygons always come out as
+    separate layers; GeoJSON and Esri JSON use the same split and the same field names, so the
+    three exports line up. Every `.zip` also carries a `README.txt` listing the layers, the
+    coordinate system and the feature counts.
+- **Layers and their fields** (tick what you want; counts shown live)
+  | Group | Layers | Fields |
+  |---|---|---|
+  | ↥ DXF | `dxf_lines`, `dxf_points` (points + text), `dxf_hatch` | LAYER, ETYPE, VERTICES, CLOSED, RADIUS, LEN_2D / ELEV, TEXT, HEIGHT, ROT / PATTERN, LOOPS |
+  | 📌 Survey points | `survey_points` | PT_ID, CODE, NORTHING, EASTING, ELEV |
+  | 📐 Alignments | `alignments` (curves sampled) | NAME, STA_START, STA_END, LENGTH, N_ELEMS, N_CURVES |
+  | 🚰 Pipe networks | `pipes`, `structures` | NETWORK, NAME, DESC, FROM_STRC, TO_STRC, DIAMETER, LENGTH, SLOPE, MATERIAL, INV_UP, INV_DN / SHAPE, RIM, SUMP, DEPTH, N_PIPES |
+  | 🗻 TIN surfaces | `tin_triangles` (one polygon per triangle) | SURFACE, TRI, Z_MIN, Z_MAX, Z_MEAN, SLOPE_PCT, AREA_2D |
+  | 📍 🎯 ⛰ Results | `label_points`, `sta_offset`, `elev_spots` | TYPE/TARGET/STATION… , ALIGNMENT/STATION/OFFSET/SIDE/OBJECT, SURFACE/ELEV/SNAPPED |
+- **Coordinates**
+  - **WGS84 lon / lat (EPSG:4326)** — through the same Ramsey County Lambert transform
+    🗺 Map and 🏷 Streets use, so it is only correct for a job in those survey coordinates;
+    use a project option for anything else.
+  - **Project feet — Ramsey County MN** — your E / N untouched, with that system's `.prj`
+    (Lambert Conformal Conic on the county's calibrated spheroid) written beside each shapefile.
+  - **Project E / N — as imported** — E / N untouched, no projection file; type a **WKID /
+    EPSG** and it rides along as the Esri JSON spatial reference and the GeoJSON named CRS.
+- **Z elevations (3D)** writes the third ordinate (Z shape types, 3-number GeoJSON
+  coordinates, `hasZ` in Esri JSON); off gives plain 2D geometry. **Skip hidden layers**
+  leaves out anything hidden in 📑 Layers. A TIN comes out as one polygon per triangle, so a
+  big surface makes a big file — the panel warns past 50,000 features in a layer.
+
 ## 3D orbit view, aerial MAP background, and CAD object snap
 
 Three subsystems ported over from this project's sibling app, FBK-Checker,

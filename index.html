@@ -196,6 +196,9 @@ label.btn.file:focus-within{outline:2px solid var(--focus);outline-offset:1px}
       <button class="btn" id="cutSheetBtn" data-need="an alignment (LandXML)" disabled title="Cut sheet report — stations along a main centerline at set intervals on tangents and curves, with left/right curb offsets and design grades, exported into your Excel cut-sheet template">📋 Cut Sheet</button>
       <button class="btn" id="geomTableBtn" data-need="labeled points (📍 Label Points first)" disabled title="View every currently labeled point as a table — station, northing, easting, elevation — a quick reference sheet for field stakeout, with CSV export">📋 Points Table</button>
     </div>
+    <div class="rg" data-name="Export" role="group" aria-labelledby="rgExport"><div class="rgh" id="rgExport">Export</div>
+      <button class="btn" id="gisBtn" data-need="a drawing" disabled title="🌐 GIS Export — write everything loaded (DXF linework, survey points, alignments, pipes + structures, TIN triangles, 📍 labels, 🎯 station/offset picks, ⛰ elevation spots) out as GIS features: GeoJSON (one file or one per layer), Esri JSON FeatureSets (ArcGIS REST), or real Esri shapefiles (.shp / .shx / .dbf / .prj / .cpg in a .zip). Coordinates as WGS84 lon/lat (EPSG:4326) or the project's own E/N with a .prj or WKID">🌐 GIS Export</button>
+    </div>
   </nav>
   <div class="main">
     <canvas id="cv"></canvas>
@@ -417,6 +420,29 @@ label.btn.file:focus-within{outline:2px solid var(--focus);outline-offset:1px}
         <button class="btn" id="signXmlBtn" style="flex:1" disabled title="All points as LandXML CgPoints with the new sign codes">⬇ LandXML</button>
       </div>
       <div style="overflow:auto;max-height:min(30vh,260px)"><table id="signTable" style="width:100%;border-collapse:collapse;font-size:11px"></table></div>
+    </div>
+    <div class="panel" id="gisPanel" style="width:470px;left:auto;right:12px;z-index:2">
+      <h4><span>🌐 GIS Export</span><button id="gisCloseBtn" title="Close">✕</button></h4>
+      <details class="help"><summary>ℹ How this works</summary><p class="note">Everything loaded becomes real GIS features with attributes — <b>GeoJSON</b> (RFC 7946, one combined <code>.geojson</code> where each feature carries its own <code>layer</code>, or one file per layer in a <code>.zip</code>), <b>Esri JSON</b> (one ArcGIS REST <i>FeatureSet</i> per layer: geometryType, spatialReference, fields, attributes), or real <b>Esri shapefiles</b> (a <code>.zip</code> of <code>.shp</code> + <code>.shx</code> + <code>.dbf</code> + <code>.prj</code> + <code>.cpg</code> per layer, written here byte by byte — Point / Polyline / Polygon, or their Z variants when <b>Z elevations</b> is on). A shapefile holds one geometry type, so points, lines and polygons always come out as separate layers — GeoJSON and Esri JSON use the same split and the same field names, so the three exports match. <b>Coordinates</b>: <i>WGS84 lon / lat</i> runs the same Ramsey County Lambert transform 🗺 Map and 🏷 Streets use (right for a job in Ramsey County survey feet, wrong for any other system — use a project option then), <i>Ramsey County feet</i> keeps your E / N and writes that system's <code>.prj</code>, and <i>as imported</i> keeps E / N with no projection file (type a <b>WKID / EPSG</b> and it rides along in the Esri JSON spatial reference). Hidden layers are skipped unless you untick that. TIN surfaces come out as one polygon per triangle, so a big surface makes a big file.</p></details>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px">
+        <div><label style="display:block;font-size:11px;color:var(--mut);margin:0 0 2px">Format</label><select id="gisFmt" style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--rule);border-radius:5px;padding:4px"><option value="geojson">GeoJSON — one .geojson</option><option value="geojsonzip">GeoJSON — one per layer (.zip)</option><option value="esrijson">Esri JSON FeatureSets (.zip)</option><option value="shp">Esri Shapefile (.zip)</option></select></div>
+        <div><label style="display:block;font-size:11px;color:var(--mut);margin:0 0 2px">Coordinates</label><select id="gisCrs" style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--rule);border-radius:5px;padding:4px"><option value="ll">WGS84 lon / lat (EPSG:4326)</option><option value="rc">Project feet — Ramsey County MN</option><option value="raw">Project E / N — as imported</option></select></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;align-items:end">
+        <div><label style="display:block;font-size:11px;color:var(--mut);margin:0 0 2px" title="Only used with 'as imported' — rides along as the Esri JSON spatial reference (e.g. 2894 = MN South ftUS)">WKID / EPSG</label><input type="text" id="gisWkid" placeholder="none" style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--rule);border-radius:5px;padding:4px"></div>
+        <div style="display:flex;flex-direction:column;gap:3px;font-size:11px">
+          <label style="display:flex;align-items:center;gap:4px;cursor:pointer" title="Write the third ordinate (elevation): PointZ / PolylineZ / PolygonZ shapefiles, 3-number GeoJSON coordinates, hasZ in Esri JSON"><input type="checkbox" id="gisZ" checked> Z elevations (3D)</label>
+          <label style="display:flex;align-items:center;gap:4px;cursor:pointer" title="Leave out anything on a layer hidden in 📑 Layers"><input type="checkbox" id="gisVis" checked> Skip hidden layers</label>
+        </div>
+      </div>
+      <div id="gisSets" style="border:1px solid var(--rule);border-radius:6px;padding:5px 7px;margin-bottom:6px"></div>
+      <div style="display:flex;gap:6px;margin-bottom:6px">
+        <button class="btn gold" id="gisExportBtn" style="flex:2">⬇ Export</button>
+        <button class="btn" id="gisAllBtn" style="flex:1" title="Tick every group that has data">All</button>
+        <button class="btn" id="gisNoneBtn" style="flex:1">None</button>
+      </div>
+      <div id="gisSummary" class="note" style="margin-bottom:6px"></div>
+      <div style="overflow:auto;max-height:min(30vh,260px)"><table id="gisTable" style="width:100%;border-collapse:collapse;font-size:11px"></table></div>
     </div>
     <div class="panel" id="geomLabelPanel">
       <h4><span>Label Geometry Points</span><button id="geomLabelCloseBtn" title="Close">✕</button></h4>
@@ -1894,7 +1920,7 @@ function importPointsCSV(text,fname){
   if(!hadNothing){const inside=sw=>pts.filter(p=>{const E=sw?p.a:p.b,N=sw?p.b:p.a;return E>=had.minE-2000&&E<=had.maxE+2000&&N>=had.minN-2000&&N<=had.maxN+2000;}).length;pnezd=inside(false)>=inside(true);}
   pts.forEach(p=>POINTS.push({id:p.id,N:pnezd?p.a:p.b,E:pnezd?p.b:p.a,Z:p.Z,code:p.code}));
   renderLayerPanel();updateJobPill();scheduleStreetFetch();
-  ['fitBtn','orbitBtn','snapBtn','measureBtn','deleteBtn'].forEach(id=>$(id).disabled=false);
+  ['fitBtn','orbitBtn','snapBtn','measureBtn','deleteBtn','gisBtn'].forEach(id=>$(id).disabled=false);
   if(hadNothing)fit();else draw();
   if($('signPanel').classList.contains('show'))signRefresh();
   hud(`imported ${pts.length} point(s) from ${fname} as ${pnezd?'P,N,E,Z,D':'P,E,N,Z,D'}`);
@@ -3798,6 +3824,7 @@ function deleteRefresh(){
   $('geomTableBtn').disabled=GEOM_POINTS.length===0;$('deleteUndoBtn').disabled=!DEL.undo.length;
   renderLayerPanel();updateJobPill();renderGeomLabelSelects();renderGeomTable();renderStaOffPanel();
   if($('elevSpotsPanel').classList.contains('show'))renderElevSpotsTable();
+  if($('gisPanel').classList.contains('show'))gisRefresh();
   if($('cutPanel').classList.contains('show')){renderCutStreets();renderCutPreview();}
   if(profileOn){if(!hasAl)$('profileBtn').onclick();else{renderProfileAlignSelect();fitProfile();}}
   draw();
@@ -3967,6 +3994,343 @@ function elevSpotsCSV(){
   ELEV_SPOTS.forEach((sp,i)=>lines.push([i+1,sp.N.toFixed(3),sp.E.toFixed(3),sp.z.toFixed(3),sp.name,sp.snapLabel||''].map(geomCSVField).join(',')));
   return lines.join('\r\n');
 }
+
+/* ---------- 🌐 GIS Export: GeoJSON / Esri JSON FeatureSets / Esri Shapefile ----------
+   Everything the viewer holds (DXF linework, survey points, alignments, pipe networks,
+   TIN surfaces and the report/label results) is written out as real GIS features, so the
+   job can be dropped straight into ArcGIS Pro / ArcMap, QGIS, Google Earth, Leaflet or any
+   web map. Three containers, same features in each:
+     • GeoJSON   — RFC 7946 FeatureCollection(s): one combined .geojson (every feature carries
+                   its own "layer" property) or one file per layer in a .zip.
+     • Esri JSON — one ArcGIS REST FeatureSet per layer (geometryType / spatialReference /
+                   fields / features with attributes), the format Esri's own REST API returns.
+     • Shapefile — a real .zip of .shp + .shx + .dbf (dBase III) + .prj (WKT) + .cpg per layer,
+                   written byte by byte here: Point/PointZ, Polyline/PolylineZ, Polygon/PolygonZ.
+   Coordinates go out either as WGS84 lon/lat (EPSG:4326, through the same Ramsey County
+   Lambert transform 🗺 Map and 🏷 Streets use — so it's only correct for a job in those
+   survey coordinates) or as the project's own E/N, with Ramsey County's .prj written for it
+   or a WKID you type for any other system. A shapefile holds ONE geometry type, so mixed
+   data (DXF points vs lines vs hatches, pipes vs structures) always comes out as several
+   layers, in every format, to keep the three exports identical. */
+const GIS={fmt:'geojson',crs:'ll',wkid:'',z:true,vis:true,off:new Set()};
+const gisNum=(v,d=3)=>v==null||v===''||!isFinite(v)?null:+(+v).toFixed(d);
+const gisSafe=s=>String(s||'layer').replace(/[^A-Za-z0-9_]+/g,'_').replace(/^_+|_+$/g,'').slice(0,28)||'layer';
+function gisLayerOk(name){const ly=LAYERS[name];return !(GIS.vis&&ly&&!ly.visible);}
+function gisXY(p){
+  if(GIS.crs==='ll'){const[la,lo]=surveyToLL(p.E,p.N);return[+lo.toFixed(9),+la.toFixed(9)];}
+  return[+(+p.E).toFixed(4),+(+p.N).toFixed(4)];
+}
+const gisCoord=p=>{const c=gisXY(p);if(GIS.z)c.push(+(+(p.Z||0)).toFixed(3));return c;};
+// ring winding: GeoJSON wants a CCW exterior ring, a shapefile wants a CW one
+const gisArea2=r=>{let s=0;for(let i=0,n=r.length;i<n;i++){const a=r[i],b=r[(i+1)%n];s+=a.E*b.N-b.E*a.N;}return s/2;};
+function gisRing(r,ccw){
+  const q=r.slice();
+  while(q.length>1&&q[0].E===q[q.length-1].E&&q[0].N===q[q.length-1].N)q.pop();
+  if(q.length<3)return null;
+  if((gisArea2(q)>0)!==!!ccw)q.reverse();
+  q.push(q[0]);return q;
+}
+const gisCircle=(c,r,n=64)=>{const p=[];for(let i=0;i<=n;i++){const a=2*Math.PI*i/n;p.push({E:c.E+r*Math.cos(a),N:c.N+r*Math.sin(a),Z:c.Z||0});}return p;};
+/* each export layer: {name, gt:'point'|'line'|'poly', fields:[{n,t:'C'|'N',w,d}], feats:[{parts:[[{E,N,Z}]],p:{}}]} */
+const gisF=(parts,p)=>({parts,p});
+const gC=(n,w=40)=>({n,t:'C',w}),gN=(n,w=19,d=3)=>({n,t:'N',w,d}),gI=n=>({n,t:'N',w:10,d:0});
+function gisBuild(){
+  const L=[],add=(name,gt,fields,feats)=>{if(feats.length)L.push({name,gt,fields,feats});};
+  const on=k=>!GIS.off.has(k);
+  if(on('dxf')){
+    const lines=[],pts=[],hat=[];
+    ENTITIES.forEach(e=>{
+      if(!gisLayerOk(e.layer))return;
+      if(on('align')&&/^ALIGN-/.test(e.layer))return;      // the alignment's own sampled copy — exported as the alignments layer instead
+      const b={LAYER:e.layer,ETYPE:e.type},p0=e.pts&&e.pts[0];
+      if(e.type==='point')pts.push(gisF([[p0]],{...b,ELEV:gisNum(p0.Z)}));
+      else if(e.type==='text')pts.push(gisF([[p0]],{...b,ELEV:gisNum(p0.Z),TEXT:String(e.text||'').slice(0,254),HEIGHT:gisNum(e.h),ROT:gisNum((e.rot||0)*180/Math.PI,2)}));
+      else if(e.type==='hatch'){
+        const rings=(e.loops||[]).map(r=>gisRing(r,true)).filter(Boolean);
+        if(rings.length)hat.push(gisF(rings,{...b,PATTERN:String(e.pname||(e.solid?'SOLID':'')).slice(0,64),LOOPS:rings.length}));
+      }else if(e.type==='circle')lines.push(gisF([gisCircle(p0,e.r)],{...b,VERTICES:65,CLOSED:1,RADIUS:gisNum(e.r,4),LEN_2D:gisNum(2*Math.PI*e.r)}));
+      else{
+        const q=(e.pts||[]).filter(p=>isFinite(p.E)&&isFinite(p.N));if(q.length<2)return;
+        const r=e.closed?q.concat([q[0]]):q;
+        let len=0;for(let i=1;i<r.length;i++)len+=Math.hypot(r[i].E-r[i-1].E,r[i].N-r[i-1].N);
+        lines.push(gisF([r],{...b,VERTICES:r.length,CLOSED:e.closed?1:0,RADIUS:null,LEN_2D:gisNum(len)}));
+      }
+    });
+    add('dxf_lines','line',[gC('LAYER',64),gC('ETYPE',12),gI('VERTICES'),gI('CLOSED'),gN('RADIUS',19,4),gN('LEN_2D')],lines);
+    add('dxf_points','point',[gC('LAYER',64),gC('ETYPE',12),gN('ELEV'),gC('TEXT',254),gN('HEIGHT'),gN('ROT',12,2)],pts);
+    add('dxf_hatch','poly',[gC('LAYER',64),gC('ETYPE',12),gC('PATTERN',64),gI('LOOPS')],hat);
+  }
+  if(on('points'))add('survey_points','point',[gC('PT_ID',24),gC('CODE',128),gN('NORTHING'),gN('EASTING'),gN('ELEV')],
+    POINTS.filter(p=>gisLayerOk(p.layer)).map(p=>gisF([[p]],{PT_ID:String(p.id??''),CODE:String(p.code||''),NORTHING:gisNum(p.N),EASTING:gisNum(p.E),ELEV:gisNum(p.Z)})));
+  if(on('align'))add('alignments','line',[gC('NAME',64),gN('STA_START'),gN('STA_END'),gN('LENGTH'),gI('N_ELEMS'),gI('N_CURVES')],
+    ALIGNMENTS.filter(a=>gisLayerOk(a.layer)&&a.elements.length).map(a=>{
+      const pts=[];a.elements.forEach(el=>{
+        const q=el.type==='curve'?sampleArc(el,48):[el.start,el.end];
+        q.forEach(p=>{const last=pts[pts.length-1];if(!last||Math.hypot(last.E-p.E,last.N-p.N)>1e-9)pts.push(p);});});
+      const e0=a.elements[0],eN=a.elements[a.elements.length-1],s0=e0.staStart,s1=eN.staStart+eN.length;
+      return gisF([pts],{NAME:a.name,STA_START:gisNum(s0),STA_END:gisNum(s1),LENGTH:gisNum(s1-s0),
+        N_ELEMS:a.elements.length,N_CURVES:a.elements.filter(e=>e.type==='curve').length});
+    }));
+  if(on('pipes')){
+    const pipes=[],structs=[];
+    PIPE_NETWORKS.forEach(net=>{
+      if(!gisLayerOk(net.layer))return;
+      const invOf=(st,nm)=>{const v=(st&&st.inverts||[]).find(x=>x.pipe===nm);return v?gisNum(v.elev):null;};
+      net.pipes.forEach(pp=>{
+        const a=net.structByName[pp.startName],b=net.structByName[pp.endName];if(!a||!b)return;
+        pipes.push(gisF([[a,b]],{NETWORK:net.name,NAME:String(pp.name||''),DESC:String(pp.desc||''),
+          FROM_STRC:String(pp.startName||''),TO_STRC:String(pp.endName||''),DIAMETER:gisNum(pp.diameter,4),
+          LENGTH:gisNum(pp.length!=null?pp.length:Math.hypot(b.E-a.E,b.N-a.N)),SLOPE:gisNum(pp.slope,5),
+          MATERIAL:String(pp.material||''),INV_UP:invOf(a,pp.name),INV_DN:invOf(b,pp.name)}));
+      });
+      net.structs.forEach(st=>{
+        if(st.dummy||!isFinite(st.E)||!isFinite(st.N))return;
+        const low=(st.inverts||[]).reduce((m,v)=>v.elev!=null&&isFinite(v.elev)?Math.min(m,v.elev):m,Infinity);
+        const base=st.sump!=null&&isFinite(st.sump)?st.sump:(isFinite(low)?low:null);
+        structs.push(gisF([[{E:st.E,N:st.N,Z:st.rim!=null?st.rim:0}]],{NETWORK:net.name,NAME:String(st.name||''),
+          DESC:String(st.desc||''),SHAPE:String(st.shape||''),DIAMETER:gisNum(st.diameter,4),RIM:gisNum(st.rim),
+          SUMP:gisNum(st.sump),DEPTH:gisNum(st.rim!=null&&base!=null?st.rim-base:null),N_PIPES:(st.inverts||[]).length}));
+      });
+    });
+    add('pipes','line',[gC('NETWORK',64),gC('NAME',64),gC('DESC',128),gC('FROM_STRC',64),gC('TO_STRC',64),gN('DIAMETER',19,4),gN('LENGTH'),gN('SLOPE',19,5),gC('MATERIAL',64),gN('INV_UP'),gN('INV_DN')],pipes);
+    add('structures','point',[gC('NETWORK',64),gC('NAME',64),gC('DESC',128),gC('SHAPE',32),gN('DIAMETER',19,4),gN('RIM'),gN('SUMP'),gN('DEPTH'),gI('N_PIPES')],structs);
+  }
+  if(on('surf')){
+    const tris=[];
+    SURFACES.forEach(sf=>{
+      if(!gisLayerOk(sf.layer))return;
+      sf.tris.forEach((t,i)=>{
+        const r=gisRing(t,true);if(!r)return;
+        const zs=t.map(p=>p.Z||0),ux=t[1].E-t[0].E,uy=t[1].N-t[0].N,uz=zs[1]-zs[0],vx=t[2].E-t[0].E,vy=t[2].N-t[0].N,vz=zs[2]-zs[0];
+        const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,h=Math.hypot(nx,ny);
+        tris.push(gisF([r],{SURFACE:sf.name,TRI:i+1,Z_MIN:gisNum(Math.min(...zs)),Z_MAX:gisNum(Math.max(...zs)),
+          Z_MEAN:gisNum((zs[0]+zs[1]+zs[2])/3),SLOPE_PCT:gisNum(nz?h/Math.abs(nz)*100:null,2),AREA_2D:gisNum(Math.abs(gisArea2(t)),2)}));
+      });
+    });
+    add('tin_triangles','poly',[gC('SURFACE',64),gI('TRI'),gN('Z_MIN'),gN('Z_MAX'),gN('Z_MEAN'),gN('SLOPE_PCT',12,2),gN('AREA_2D',19,2)],tris);
+  }
+  if(on('labels'))add('label_points','point',[gC('TYPE',16),gC('TARGET',64),gN('STATION'),gN('NORTHING'),gN('EASTING'),gN('ELEV')],
+    geomTableRows().map(p=>{const z=geomPointElev(p);return gisF([[{E:p.E,N:p.N,Z:z||0}]],
+      {TYPE:p.type,TARGET:String(p.target||''),STATION:gisNum(p.sta),NORTHING:gisNum(p.N),EASTING:gisNum(p.E),ELEV:gisNum(z)});}));
+  if(on('staoff'))add('sta_offset','point',[gC('ALIGNMENT',64),gN('STATION'),gN('OFFSET',19,2),gC('SIDE',4),gC('OBJECT',64),gN('NORTHING'),gN('EASTING')],
+    STAOFF.picks.map(k=>gisF([[{E:k.E,N:k.N,Z:k.Z||0}]],{ALIGNMENT:String(k.align||''),STATION:gisNum(k.sta),
+      OFFSET:gisNum(k.off,2),SIDE:String(k.side||''),OBJECT:String(k.label||'free'),NORTHING:gisNum(k.N),EASTING:gisNum(k.E)})));
+  if(on('spots'))add('elev_spots','point',[gC('SURFACE',64),gN('ELEV'),gC('SNAPPED',64),gN('NORTHING'),gN('EASTING')],
+    ELEV_SPOTS.map(sp=>gisF([[{E:sp.E,N:sp.N,Z:sp.z}]],{SURFACE:String(sp.name||''),ELEV:gisNum(sp.z),
+      SNAPPED:String(sp.snapLabel||''),NORTHING:gisNum(sp.N),EASTING:gisNum(sp.E)})));
+  return L;
+}
+/* --- .prj / spatial reference --- */
+function gisPrj(){
+  if(GIS.crs==='ll')return'GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",SPHEROID["WGS_1984",6378137.0,298.257223563]],PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]]';
+  if(GIS.crs!=='rc')return null;
+  const inv=1/(1-Math.sqrt(1-RC.e*RC.e)),d=x=>(x/RC.D).toFixed(10).replace(/0+$/,'0');
+  return'PROJCS["Ramsey_County_MN_Feet",GEOGCS["GCS_Ramsey_County_Scaled",DATUM["D_Ramsey_County_Scaled",'
+    +`SPHEROID["Ramsey_County_Scaled",${RC.a.toFixed(3)},${inv.toFixed(9)}]],`
+    +'PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]],PROJECTION["Lambert_Conformal_Conic"],'
+    +`PARAMETER["False_Easting",${RC.FE.toFixed(1)}],PARAMETER["False_Northing",${RC.FN.toFixed(1)}],`
+    +`PARAMETER["Central_Meridian",${d(RC.lam0)}],PARAMETER["Standard_Parallel_1",44.8833333333],`
+    +'PARAMETER["Standard_Parallel_2",45.1333333333],PARAMETER["Latitude_Of_Origin",44.7911111111],'
+    +`UNIT["Foot_US_Ramsey",${RC.FT}]]`;
+}
+function gisSR(){
+  if(GIS.crs==='ll')return{wkid:4326,latestWkid:4326};
+  const w=parseInt(GIS.wkid,10);
+  if(isFinite(w)&&w>0)return{wkid:w};
+  const p=gisPrj();return p?{wkt:p}:{wkid:0};
+}
+/* --- GeoJSON (RFC 7946) --- */
+function gisGeoJSONGeom(f,gt){
+  if(gt==='point')return{type:'Point',coordinates:gisCoord(f.parts[0][0])};
+  if(gt==='line'){const p=f.parts.map(q=>q.map(gisCoord));
+    return p.length===1?{type:'LineString',coordinates:p[0]}:{type:'MultiLineString',coordinates:p};}
+  return{type:'Polygon',coordinates:f.parts.map(r=>gisRing(r,true).map(gisCoord))};
+}
+function gisGeoJSON(layers,layerName){
+  const feats=[];
+  layers.forEach(L=>L.feats.forEach((f,i)=>feats.push({type:'Feature',id:feats.length+1,
+    geometry:gisGeoJSONGeom(f,L.gt),properties:layerName?{layer:L.name,...f.p}:{...f.p}})));
+  const fc={type:'FeatureCollection'};
+  // RFC 7946 is lon/lat only; a projected export carries the older named-CRS member (what QGIS / ogr read) when a WKID is known, and says so in "coordinates" otherwise
+  if(GIS.crs!=='ll'){const sr=gisSR();
+    if(sr.wkid)fc.crs={type:'name',properties:{name:`urn:ogc:def:crs:EPSG::${sr.wkid}`}};
+    fc['cstp:coordinateSystem']=GIS.crs==='rc'?'project survey feet — Ramsey County, MN (Lambert Conformal Conic)':'project survey units, as imported — not WGS84 lon/lat';}
+  fc.features=feats;
+  return JSON.stringify(fc,null,1);
+}
+/* --- Esri JSON FeatureSet (ArcGIS REST) --- */
+const ESRI_GT={point:'esriGeometryPoint',line:'esriGeometryPolyline',poly:'esriGeometryPolygon'};
+function gisEsriJSON(L){
+  const sr=gisSR();
+  const fields=L.fields.map(f=>({name:f.n,alias:f.n,
+    type:f.t==='C'?'esriFieldTypeString':f.d?'esriFieldTypeDouble':'esriFieldTypeInteger',
+    ...(f.t==='C'?{length:f.w}:{})}));
+  const geom=f=>{
+    if(L.gt==='point'){const c=gisCoord(f.parts[0][0]);const g={x:c[0],y:c[1]};if(GIS.z)g.z=c[2];return g;}
+    const key=L.gt==='line'?'paths':'rings';
+    const parts=L.gt==='line'?f.parts:f.parts.map(r=>gisRing(r,false));
+    return{[key]:parts.map(q=>q.map(gisCoord)),hasZ:GIS.z};
+  };
+  return JSON.stringify({displayFieldName:L.fields[0]?L.fields[0].n:'',geometryType:ESRI_GT[L.gt],hasZ:GIS.z,hasM:false,
+    spatialReference:sr,fields:[{name:'OBJECTID',alias:'OBJECTID',type:'esriFieldTypeOID'},...fields],
+    features:L.feats.map((f,i)=>({geometry:geom(f),attributes:{OBJECTID:i+1,...f.p}}))},null,1);
+}
+/* --- Esri shapefile: .shp / .shx / .dbf / .prj / .cpg, written byte by byte --- */
+const SHP_TYPE={point:[1,11],line:[3,13],poly:[5,15]};
+const SHP_NODATA=-1e39;
+function shpWrite(L){
+  const t=SHP_TYPE[L.gt][GIS.z?1:0],recs=[];
+  let xmin=Infinity,ymin=Infinity,xmax=-Infinity,ymax=-Infinity,zmin=Infinity,zmax=-Infinity;
+  const xy=L.feats.map(f=>f.parts.map(q=>q.map(p=>{
+    const c=gisXY(p),z=+(p.Z||0);
+    xmin=Math.min(xmin,c[0]);xmax=Math.max(xmax,c[0]);ymin=Math.min(ymin,c[1]);ymax=Math.max(ymax,c[1]);
+    zmin=Math.min(zmin,z);zmax=Math.max(zmax,z);return[c[0],c[1],z];})));
+  xy.forEach(parts=>{
+    const all=[].concat(...parts),np=all.length;
+    let len;                                                 // content length in bytes
+    if(L.gt==='point')len=4+16+(GIS.z?16:0);
+    else len=4+32+8+4*parts.length+16*np+(GIS.z?16+8*np+16+8*np:0);
+    const dv=new DataView(new ArrayBuffer(len));let o=0;
+    const d=v=>{dv.setFloat64(o,v,true);o+=8;},ii=v=>{dv.setInt32(o,v,true);o+=4;};
+    ii(t);
+    if(L.gt==='point'){d(all[0][0]);d(all[0][1]);if(GIS.z){d(all[0][2]);d(SHP_NODATA);}}
+    else{
+      let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity,z0=Infinity,z1=-Infinity;
+      all.forEach(p=>{x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1]);z0=Math.min(z0,p[2]);z1=Math.max(z1,p[2]);});
+      d(x0);d(y0);d(x1);d(y1);ii(parts.length);ii(np);
+      let k=0;parts.forEach(q=>{ii(k);k+=q.length;});
+      all.forEach(p=>{d(p[0]);d(p[1]);});
+      if(GIS.z){d(z0);d(z1);all.forEach(p=>d(p[2]));d(SHP_NODATA);d(SHP_NODATA);all.forEach(()=>d(SHP_NODATA));}
+    }
+    recs.push(new Uint8Array(dv.buffer));
+  });
+  const shpLen=100+recs.reduce((a,r)=>a+8+r.length,0),shxLen=100+8*recs.length;
+  const shp=new Uint8Array(shpLen),shx=new Uint8Array(shxLen);
+  const head=(u8,words)=>{const dv=new DataView(u8.buffer);
+    dv.setInt32(0,9994);dv.setInt32(24,words);dv.setInt32(28,1000,true);dv.setInt32(32,t,true);
+    const b=[isFinite(xmin)?xmin:0,isFinite(ymin)?ymin:0,isFinite(xmax)?xmax:0,isFinite(ymax)?ymax:0];
+    b.forEach((v,i)=>dv.setFloat64(36+8*i,v,true));
+    dv.setFloat64(68,GIS.z&&isFinite(zmin)?zmin:0,true);dv.setFloat64(76,GIS.z&&isFinite(zmax)?zmax:0,true);
+    dv.setFloat64(84,GIS.z?SHP_NODATA:0,true);dv.setFloat64(92,GIS.z?SHP_NODATA:0,true);return dv;};   // M: no-data, the Z shape types carry no measures
+  head(shp,shpLen/2);const sdv=head(shx,shxLen/2);
+  let off=100;
+  recs.forEach((r,i)=>{
+    const dv=new DataView(shp.buffer);
+    dv.setInt32(off,i+1);dv.setInt32(off+4,r.length/2);shp.set(r,off+8);
+    sdv.setInt32(100+8*i,off/2);sdv.setInt32(104+8*i,r.length/2);
+    off+=8+r.length;
+  });
+  return{shp,shx};
+}
+function dbfWrite(L){
+  const enc=new TextEncoder(),flds=L.fields.map(f=>({...f,n:f.n.slice(0,10),w:Math.min(f.t==='C'?Math.max(1,f.w):f.w,254)}));
+  const recLen=1+flds.reduce((a,f)=>a+f.w,0),hLen=32+32*flds.length+1,n=L.feats.length;
+  const out=new Uint8Array(hLen+recLen*n+1),dv=new DataView(out.buffer),now=new Date();
+  out[0]=3;out[1]=now.getFullYear()-1900;out[2]=now.getMonth()+1;out[3]=now.getDate();
+  dv.setUint32(4,n,true);dv.setUint16(8,hLen,true);dv.setUint16(10,recLen,true);
+  flds.forEach((f,i)=>{const o=32+32*i,nm=enc.encode(f.n).slice(0,10);out.set(nm,o);
+    out[o+11]=f.t.charCodeAt(0);out[o+16]=f.w;out[o+17]=f.t==='N'?(f.d||0):0;});
+  out[32+32*flds.length]=0x0D;
+  let o=hLen;
+  L.feats.forEach(f=>{
+    out[o++]=32;
+    flds.forEach(fd=>{
+      const v=f.p[fd.n];
+      let s=v==null||v===''?'':fd.t==='N'?(+v).toFixed(fd.d||0):String(v);
+      if(fd.t==='N'&&s.length>fd.w)s=(+v).toPrecision(Math.max(1,fd.w-3));
+      let b=enc.encode(s);
+      if(b.length>fd.w)b=b.slice(0,fd.w);
+      const pad=fd.w-b.length;
+      if(fd.t==='N'){for(let i=0;i<pad;i++)out[o+i]=32;out.set(b,o+pad);}   // numbers right-justified
+      else{out.set(b,o);for(let i=b.length;i<fd.w;i++)out[o+i]=32;}
+      o+=fd.w;
+    });
+  });
+  out[o]=0x1A;
+  return out;
+}
+/* --- run the export --- */
+async function gisExport(){
+  const layers=gisBuild();
+  if(!layers.length){hud('🌐 nothing to export — tick at least one group that has data');return;}
+  const enc=new TextEncoder(),stamp=new Date().toISOString().slice(0,10),prj=gisPrj();
+  const nf=layers.reduce((a,L)=>a+L.feats.length,0);
+  if(GIS.fmt==='geojson'){
+    const name=`cstp-gis-${stamp}.geojson`;
+    downloadBlob(new Blob([gisGeoJSON(layers,true)],{type:'application/geo+json'}),name);
+    hud(`🌐 ${nf} feature(s) from ${layers.length} layer(s) → ${name}`);return;
+  }
+  const files=new Map();
+  if(GIS.fmt==='geojsonzip')layers.forEach(L=>files.set(gisSafe(L.name)+'.geojson',enc.encode(gisGeoJSON([L],false))));
+  else if(GIS.fmt==='esrijson')layers.forEach(L=>files.set(gisSafe(L.name)+'.json',enc.encode(gisEsriJSON(L))));
+  else layers.forEach(L=>{
+    const nm=gisSafe(L.name),{shp,shx}=shpWrite(L);
+    files.set(nm+'.shp',shp);files.set(nm+'.shx',shx);files.set(nm+'.dbf',dbfWrite(L));
+    files.set(nm+'.cpg',enc.encode('UTF-8'));
+    if(prj)files.set(nm+'.prj',enc.encode(prj));
+  });
+  files.set('README.txt',enc.encode(gisReadme(layers)));
+  const kind=GIS.fmt==='shp'?'shapefiles':GIS.fmt==='esrijson'?'esri-json':'geojson';
+  const name=`cstp-gis-${kind}-${stamp}.zip`;
+  downloadBlob(new Blob([await zipAll(files)],{type:'application/zip'}),name);
+  hud(`🌐 ${nf} feature(s) in ${layers.length} layer(s) → ${name}`);
+}
+function gisReadme(layers){
+  const crs=GIS.crs==='ll'?'WGS84 longitude / latitude (EPSG:4326)'
+    :GIS.crs==='rc'?'project survey feet — Ramsey County, MN (Lambert Conformal Conic, .prj written)'
+    :`project survey units, as imported${GIS.wkid?` (WKID ${GIS.wkid})`:' (no projection file — set the coordinate system in your GIS)'}`;
+  return['CSTP CAD Viewer — GIS export',`Exported: ${new Date().toISOString()}`,`Coordinates: ${crs}`,
+    `Z values: ${GIS.z?'yes (3D geometry)':'no (2D geometry)'}`,'',
+    'Layers:',...layers.map(L=>`  ${gisSafe(L.name)} — ${L.gt==='poly'?'polygon':L.gt} — ${L.feats.length} feature(s), ${L.fields.length} field(s)`),
+    '','A shapefile holds one geometry type, so points, lines and polygons are always separate layers.',
+    'GeoJSON / Esri JSON here carry the same layers and the same attribute names.'].join('\r\n');
+}
+/* --- panel --- */
+const GIS_SETS=[
+  ['dxf','↥ DXF linework / points / text / hatches',()=>ENTITIES.filter(e=>!/^ALIGN-/.test(e.layer)).length],
+  ['points','📌 Survey points (LandXML / PNEZD)',()=>POINTS.length],
+  ['align','📐 Alignments (sampled centerlines)',()=>ALIGNMENTS.length],
+  ['pipes','🚰 Pipes + structures',()=>PIPE_NETWORKS.reduce((s,n)=>s+n.pipes.length+n.structs.length,0)],
+  ['surf','🗻 TIN surfaces (one polygon per triangle)',()=>SURFACES.reduce((s,x)=>s+x.tris.length,0)],
+  ['labels','📍 Label Points result',()=>GEOM_POINTS.length],
+  ['staoff','🎯 Sta / Offset picks',()=>STAOFF.picks.length],
+  ['spots','⛰ Elevation spots',()=>ELEV_SPOTS.length]
+];
+function gisRenderSets(){
+  $('gisSets').innerHTML=GIS_SETS.map(([k,label,count])=>{
+    const n=count();
+    return`<label style="display:flex;align-items:center;gap:6px;font-size:11px;padding:1px 0;${n?'':'opacity:.45'}" title="${n?n+' object(s) available':'nothing loaded for this group'}">`
+      +`<input type="checkbox" data-gis="${k}"${GIS.off.has(k)||!n?'':' checked'}${n?'':' disabled'}> ${label} <span style="color:var(--mut)">(${n.toLocaleString()})</span></label>`;
+  }).join('');
+}
+function gisRefresh(){
+  const rc=GIS.crs==='raw';
+  $('gisWkid').disabled=!rc;$('gisWkid').parentElement.style.opacity=rc?1:.45;
+  gisRenderSets();
+  const layers=gisBuild(),nf=layers.reduce((a,L)=>a+L.feats.length,0);
+  $('gisTable').innerHTML=layers.length?'<thead><tr>'+['Layer','Geometry','Features','Fields'].map(h=>`<th style="text-align:left;padding:3px 6px;border-bottom:1px solid var(--rule);position:sticky;top:0;background:var(--panel)">${h}</th>`).join('')+'</tr></thead><tbody>'
+    +layers.map(L=>`<tr>${[gisSafe(L.name),L.gt==='poly'?'polygon':L.gt,L.feats.length.toLocaleString(),L.fields.length].map(v=>`<td style="padding:3px 6px;border-bottom:1px solid var(--rule)">${soEsc(v)}</td>`).join('')}</tr>`).join('')+'</tbody>'
+    :'<tr><td class="note" style="padding:6px">nothing selected — tick a group above</td></tr>';
+  const big=layers.find(L=>L.feats.length>50000);
+  $('gisSummary').innerHTML=layers.length
+    ?`<b>${nf.toLocaleString()}</b> feature(s) in <b>${layers.length}</b> layer(s) · ${GIS.crs==='ll'?'WGS84 lon/lat':'project E/N'} · ${GIS.z?'3D (Z)':'2D'}`
+      +(big?` · <span style="color:var(--gold)">${gisSafe(big.name)} has ${big.feats.length.toLocaleString()} features — the file will be large</span>`:'')
+    :'Nothing selected.';
+  $('gisExportBtn').disabled=!layers.length;
+}
+$('gisBtn').onclick=()=>{const p=$('gisPanel');p.classList.toggle('show');
+  $('gisBtn').classList.toggle('on',p.classList.contains('show'));if(p.classList.contains('show'))gisRefresh();};
+$('gisCloseBtn').onclick=()=>{$('gisPanel').classList.remove('show');$('gisBtn').classList.remove('on');};
+$('gisFmt').onchange=()=>{GIS.fmt=$('gisFmt').value;gisRefresh();};
+$('gisCrs').onchange=()=>{GIS.crs=$('gisCrs').value;gisRefresh();};
+$('gisWkid').oninput=()=>{GIS.wkid=$('gisWkid').value.trim();};
+$('gisZ').onchange=()=>{GIS.z=$('gisZ').checked;gisRefresh();};
+$('gisVis').onchange=()=>{GIS.vis=$('gisVis').checked;gisRefresh();};
+$('gisSets').onchange=e=>{const k=e.target.dataset.gis;if(!k)return;
+  if(e.target.checked)GIS.off.delete(k);else GIS.off.add(k);gisRefresh();};
+$('gisAllBtn').onclick=()=>{GIS.off.clear();gisRefresh();};
+$('gisNoneBtn').onclick=()=>{GIS_SETS.forEach(([k])=>GIS.off.add(k));gisRefresh();};
+$('gisExportBtn').onclick=async()=>{try{await gisExport();}catch(err){hud('⚠ GIS export failed: '+err.message);console.error(err);}};
 
 /* ---------- aerial MAP background (ported from FBK-Checker) ---------- */
 function viewportBounds(){const w=cv.width/devicePixelRatio,h=cv.height/devicePixelRatio;
@@ -5205,7 +5569,7 @@ function importDXF(text){
   if(!nEnt){hud('no recognized entities found (LINE / ARC / (LW)POLYLINE / SPLINE / ELLIPSE / CIRCLE / POINT / TEXT / MTEXT / HATCH / INSERT / 3DFACE)');return;}
   renderLayerPanel();updateJobPill();scheduleStreetFetch();
   $('fitBtn').disabled=false;$('elevBtn').disabled=SURFACES.length===0;$('waterBtn').disabled=SURFACES.length===0;$('waterDumpBtn').disabled=SURFACES.length===0;$('surfaceDisplayBtn').disabled=SURFACES.length===0;$('elevSpotsBtn').disabled=SURFACES.length===0;$('slopeBtn').disabled=SURFACES.length===0;$('rainPaintToolBtn').disabled=SURFACES.length===0;rainTriCache=null;pipeGraphCache=null;profEGCache.clear();if(PROF.surfaces)SURFACES.forEach(sf=>PROF.surfaces.add(sf.name));renderSlopeSurfSel();renderCmpSel();
-  $('orbitBtn').disabled=false;$('snapBtn').disabled=false;$('measureBtn').disabled=false;$('deleteBtn').disabled=false;
+  $('orbitBtn').disabled=false;$('snapBtn').disabled=false;$('measureBtn').disabled=false;$('deleteBtn').disabled=false;$('gisBtn').disabled=false;
   if(hadNothing)fit();else draw();
   const sk=Object.keys(skipped).filter(t=>!['VIEWPORT','SEQEND','VERTEX','ENDBLK'].includes(t));
   hud(`imported ${nEnt} DXF entit${nEnt===1?'y':'ies'} across ${Object.keys(LAYERS).length} layer(s)`+(sk.length?` · not drawn: ${sk.map(t=>skipped[t]+' '+t).join(', ')}`:''));
@@ -5353,7 +5717,7 @@ function importLandXML(text){
   if(!nSurf&&!nPts&&!nNet&&!nAlign){hud('no <Surface> (TIN), <CgPoint>, <PipeNetwork>, or <Alignment> data found in this file');return;}
   renderLayerPanel();updateJobPill();scheduleStreetFetch();
   $('fitBtn').disabled=false;$('elevBtn').disabled=SURFACES.length===0;$('waterBtn').disabled=SURFACES.length===0;$('waterDumpBtn').disabled=SURFACES.length===0;$('surfaceDisplayBtn').disabled=SURFACES.length===0;$('elevSpotsBtn').disabled=SURFACES.length===0;$('slopeBtn').disabled=SURFACES.length===0;$('rainPaintToolBtn').disabled=SURFACES.length===0;rainTriCache=null;pipeGraphCache=null;profEGCache.clear();if(PROF.surfaces)SURFACES.forEach(sf=>PROF.surfaces.add(sf.name));renderSlopeSurfSel();renderCmpSel();
-  $('orbitBtn').disabled=false;$('snapBtn').disabled=false;$('measureBtn').disabled=false;$('deleteBtn').disabled=false;
+  $('orbitBtn').disabled=false;$('snapBtn').disabled=false;$('measureBtn').disabled=false;$('deleteBtn').disabled=false;$('gisBtn').disabled=false;
   $('geomLabelsBtn').disabled=ALIGNMENTS.length===0;$('staOffBtn').disabled=ALIGNMENTS.length===0;$('cutSheetBtn').disabled=ALIGNMENTS.length===0;
   $('profileBtn').disabled=ALIGNMENTS.length===0;
   if(hadNothing)fit();else draw();
@@ -6130,7 +6494,7 @@ function resetPanels(){
   });
   hud('panels reset to their default positions');
 }
-[['layerPanel'],['curvePanel'],['cutPanel'],['pipeLabelPanel'],['surfaceDisplayPanel'],['cmpPanel'],['lazPanel'],['signPanel'],['geomLabelPanel'],['geomTablePanel'],['elevSpotsPanel'],['slopePanel'],['measurePanel'],['staOffPanel'],['profilePanel'],
+[['layerPanel'],['curvePanel'],['cutPanel'],['pipeLabelPanel'],['surfaceDisplayPanel'],['cmpPanel'],['lazPanel'],['signPanel'],['gisPanel'],['geomLabelPanel'],['geomTablePanel'],['elevSpotsPanel'],['slopePanel'],['measurePanel'],['staOffPanel'],['profilePanel'],
  ['view3dBox','⟲ 3D View'],['rainBox','🌧 Rain & Drainage'],['snapBox','🧲 Snap'],['legend','Legend',{collapsed:true}]]
   .forEach(([id,title,opt])=>makeFloating($(id),title||'',opt));
 $('resetPanelsBtn').onclick=resetPanels;
@@ -6249,7 +6613,7 @@ window.addEventListener('keydown',e=>{
 
 
 /* ---------- version badge — CHANGED ON EVERY PUSH (new animal + name + build+1; see CLAUDE.md), mirroring FBK-Checker's own fruit badge ---------- */
-const VERSION={animal:'🦚',name:'PEACOCK',build:51};
+const VERSION={animal:'🦢',name:'SWAN',build:52};
 function rotateAnimal(){const b=$('animalBadge');b.style.transform='rotate(360deg)';setTimeout(()=>{b.style.transform='rotate(0deg)';},200);}
 function showVersion(){const b=$('animalBadge');b.textContent=`${VERSION.animal} ${VERSION.name} · b${VERSION.build}`;
   b.title=`Build ${VERSION.build} · ${VERSION.name} — if this matches what Claude pushed, you're on the latest (no cache)`;}
